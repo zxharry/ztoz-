@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Zentor - Premier All-Category Mega Store & Multi-Vendor Marketplace Pakistan</title>
+    <meta name="description" content="Zentor - Pakistan's premier all-category multi-vendor marketplace for tech, laptops, electronics, fashion, home essentials, and lifestyle goods with automated order confirmation, live tracking, and nationwide COD." />
+    <meta property="og:title" content="Zentor - Mega Store & Multi-Vendor Marketplace" />
+    <meta property="og:description" content="Zentor - Premier Pakistani multi-vendor e-commerce mega store with automated email workflows, vendor portal, and verified checking warranty." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      (function() {
+        try {
+          var saved = localStorage.getItem('zentor_theme') || localStorage.getItem('zentor_theme');
+          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          } else if (saved === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else if (prefersDark) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

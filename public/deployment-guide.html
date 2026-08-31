@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zentor Marketplace - Deployment & Setup Guide</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+    :root {
+      --primary: #d97706;
+      --primary-dark: #b45309;
+      --slate-900: #0f172a;
+      --slate-800: #1e293b;
+      --slate-700: #334155;
+      --slate-600: #475569;
+      --slate-100: #f1f5f9;
+      --slate-50: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text);
+      background-color: #f1f5f9;
+      line-height: 1.6;
+      padding: 24px;
+    }
+
+    .toolbar {
+      max-width: 860px;
+      margin: 0 auto 20px auto;
+      background: white;
+      padding: 16px 24px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+      border: 1px solid var(--border);
+    }
+
+    .toolbar-title {
+      font-weight: 800;
+      font-size: 16px;
+      color: var(--slate-900);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-pdf {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #0f172a;
+      border: none;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 800;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(217, 119, 6, 0.3);
+      transition: all 0.2s ease;
+    }
+
+    .btn-pdf:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(217, 119, 6, 0.4);
+    }
+
+    .document {
+      max-width: 860px;
+      margin: 0 auto;
+      background: white;
+      padding: 48px;
+      border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.06);
+      border: 1px solid var(--border);
+    }
+
+    .header-badge {
+      display: inline-block;
+      background: #fef3c7;
+      color: #92400e;
+      padding: 4px 12px;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-radius: 20px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--slate-900);
+      margin-bottom: 8px;
+      letter-spacing: -0.5px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: var(--slate-600);
+      margin-bottom: 32px;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 20px;
+    }
+
+    h2 {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--slate-900);
+      margin-top: 32px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+
+    h3 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--slate-800);
+      margin-top: 20px;
+      margin-bottom: 8px;
+    }
+
+    p, li {
+      font-size: 13.5px;
+      color: #334155;
+      line-height: 1.65;
+    }
+
+    ul, ol {
+      margin-left: 20px;
+      margin-bottom: 16px;
+    }
+
+    li {
+      margin-bottom: 6px;
+    }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      background-color: var(--slate-100);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      color: #b45309;
+      font-weight: 600;
+    }
+
+    pre {
+      font-family: 'JetBrains Mono', monospace;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 16px;
+      border-radius: 12px;
+      overflow-x: auto;
+      font-size: 12px;
+      line-height: 1.6;
+      margin: 12px 0 18px 0;
+      border: 1px solid #1e293b;
+    }
+
+    .highlight-box {
+      background: #fffbeb;
+      border-left: 4px solid var(--primary);
+      padding: 14px 18px;
+      border-radius: 0 12px 12px 0;
+      margin: 16px 0;
+      font-size: 13px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0 24px 0;
+      font-size: 13px;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      text-align: left;
+    }
+
+    th {
+      background: var(--slate-50);
+      font-weight: 700;
+      color: var(--slate-900);
+    }
+
+    .badge-ok {
+      background: #dcfce7;
+      color: #166534;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+    }
+
+    .footer-note {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--slate-600);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    @media print {
+      body {
+        background: white;
+        padding: 0;
+      }
+      .toolbar {
+        display: none;
+      }
+      .document {
+        box-shadow: none;
+        border: none;
+        padding: 0;
+        max-width: 100%;
+      }
+      pre {
+        background: #f1f5f9;
+        color: #0f172a;
+        border: 1px solid #cbd5e1;
+      }
+      h2 {
+        break-after: avoid;
+      }
+      table, pre, .highlight-box {
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-title">
+      📄 <span>Zentor Deployment Manual</span>
+    </div>
+    <button class="btn-pdf" onclick="window.print()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="6 9 6 2 18 2 18 9"></polyline>
+        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+        <rect x="6" y="14" width="12" height="8"></rect>
+      </svg>
+      Print / Save as PDF
+    </button>
+  </div>
+
+  <div class="document">
+    <div class="header-badge">Production Deployment Guide</div>
+    <h1>Zentor Marketplace — System Export & Operational Manual</h1>
+    <div class="subtitle">
+      Complete step-by-step documentation for running locally, setting environment credentials, configuring email dispatch, and deploying to cloud infrastructure.
+    </div>
+
+    <h2>1. Quick Start Checklist</h2>
+    <div class="highlight-box">
+      <strong>Important:</strong> After downloading the ZIP from Google AI Studio, ensure you have <code>Node.js 18+</code> installed. No extra build configuration is required.
+    </div>
+    <ol>
+      <li><strong>Extract & Navigate:</strong> Extract the downloaded project archive and open your terminal in the root directory.</li>
+      <li><strong>Install Dependencies:</strong> Run <code>npm install</code></li>
+      <li><strong>Setup Configuration:</strong> Copy <code>.env.example</code> to <code>.env</code> and insert your API keys.</li>
+      <li><strong>Start in Development Mode:</strong> Run <code>npm run dev</code> (Available at <code>http://localhost:3000</code>)</li>
+      <li><strong>Production Build & Run:</strong> Run <code>npm run build</code> followed by <code>npm start</code></li>
+    </ol>
+
+    <h2>2. Environment Variables (.env)</h2>
+    <p>Create a <code>.env</code> file in the project root directory with the following variables:</p>
+
+<pre><code># Application & Server Port
+NODE_ENV=production
+PORT=3000
+
+# Google Gemini AI Assistant Key (Get free key at: https://aistudio.google.com/app/apikey)
+GEMINI_API_KEY=your_gemini_api_key_here
+
+# Administrator Notifications & Session Secret
+ADMIN_NOTIFICATION_EMAIL=zulqarnain.ztoz@gmail.com
+AUTH_SECRET=zentor_super_secure_auth_secret_key_2026
+
+# Optional: Automated SMTP Email Delivery (Gmail App Password / SendGrid / Brevo)
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=your_email@gmail.com
+SMTP_PASS=your_16_character_app_password
+SMTP_FROM="Zentor Marketplace" &lt;your_email@gmail.com&gt;
+</code></pre>
+
+    <h2>3. Administrator Control & Access</h2>
+    <p>The system is pre-configured with authorized administrator credentials granting full authority over:</p>
+    <ul>
+      <li><strong>Authorized Admin Emails:</strong> <code>zulqarnain.ztoz@gmail.com</code> and <code>zzstorebyzul@gmail.com</code></li>
+      <li><strong>Product Catalog:</strong> Add, edit, remove multi-category inventory, adjust stock, pricing, and specs.</li>
+      <li><strong>Order Fulfillment:</strong> Update shipment statuses, attach tracking numbers (TCS, Leopard, Trax, PostEx), and trigger 1-click WhatsApp customer notifications.</li>
+      <li><strong>Excel Reports:</strong> Generate instant <code>.xlsx</code> spreadsheets for daily sales, orders, and products.</li>
+      <li><strong>Vendor Management:</strong> Review, approve, or decline vendor store applications and commissions.</li>
+    </ul>
+
+    <h2>4. Production Deployment Options</h2>
+
+    <h3>Option A: Linux VPS / Ubuntu (PM2 & NGINX)</h3>
+<pre><code># 1. Update system & install Node.js 20 & PM2
+curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+apt-get install -y nodejs nginx
+npm install -g pm2
+
+# 2. Extract code, install and build
+cd /var/www/zentor-store
+npm install
+npm run build
+
+# 3. Start process with PM2
+pm2 start "npm start" --name "zentor-store"
+pm2 save
+pm2 startup
+</code></pre>
+
+    <h3>Option B: Docker / Container Deployment</h3>
+<pre><code># Build container image
+docker build -t zentor-marketplace .
+
+# Run container on port 3000
+docker run -d -p 3000:3000 --env-file .env --name zentor-app zentor-marketplace
+</code></pre>
+
+    <h3>Option C: One-Click Cloud (Railway, Render, Cloud Run)</h3>
+    <ul>
+      <li><strong>Build Command:</strong> <code>npm run build</code></li>
+      <li><strong>Start Command:</strong> <code>npm start</code></li>
+      <li><strong>Port:</strong> <code>3000</code></li>
+    </ul>
+
+    <h2>5. Feature Status Verification</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Module</th>
+          <th>Description</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Product Catalog & Filters</strong></td>
+          <td>Multi-category tech catalog, price filters, search, and stock status</td>
+          <td><span class="badge-ok">Active & Tested</span></td>
+        </tr>
+        <tr>
+          <td><strong>Cart & Checkout</strong></td>
+          <td>Cash on Delivery (COD) flow with Pakistani Rupee (PKR) pricing</td>
+          <td><span class="badge-ok">Active & Tested</span></td>
+        </tr>
+        <tr>
+          <td><strong>WhatsApp Notification</strong></td>
+          <td>Automated 1-click order tracking & customer support message generator</td>
+          <td><span class="badge-ok">Active & Tested</span></td>
+        </tr>
+        <tr>
+          <td><strong>Admin Control Center</strong></td>
+          <td>Secured dashboard with inventory control, analytics & Excel (.xlsx) exports</td>
+          <td><span class="badge-ok">Active & Tested</span></td>
+        </tr>
+        <tr>
+          <td><strong>Gemini AI Live Chat</strong></td>
+          <td>Conversational customer assistant for product specs and order queries</td>
+          <td><span class="badge-ok">Active & Tested</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="footer-note">
+      <span>Zentor Marketplace • Official Deployment Documentation</span>
+      <span>Support: zulqarnain.ztoz@gmail.com</span>
+    </div>
+  </div>
+
+</body>
+</html>

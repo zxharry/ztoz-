@@ -1,0 +1,178 @@
+{
+  "entities": {
+    "User": {
+      "collection": "users",
+      "fields": {
+        "id": { "type": "string", "required": true },
+        "name": { "type": "string", "required": true },
+        "email": { "type": "string", "required": true },
+        "phone": { "type": "string" },
+        "role": { "type": "string", "required": true },
+        "avatar": { "type": "string" },
+        "isEmailVerified": { "type": "boolean" },
+        "storeId": { "type": "string" },
+        "sellerStatus": { "type": "string" },
+        "createdAt": { "type": "string", "required": true },
+        "updatedAt": { "type": "string" }
+      }
+    },
+    "Product": {
+      "collection": "products",
+      "fields": {
+        "id": { "type": "string", "required": true },
+        "name": { "type": "string", "required": true },
+        "brand": { "type": "string", "required": true },
+        "model": { "type": "string" },
+        "category": { "type": "string", "required": true },
+        "subCategory": { "type": "string" },
+        "generation": { "type": "string" },
+        "processor": { "type": "string" },
+        "ram": { "type": "string" },
+        "storage": { "type": "string" },
+        "displaySize": { "type": "string" },
+        "condition": { "type": "string", "required": true },
+        "warranty": { "type": "string" },
+        "sku": { "type": "string" },
+        "stock": { "type": "number", "required": true },
+        "price": { "type": "number", "required": true },
+        "marketPrice": { "type": "number" },
+        "isFeatured": { "type": "boolean" },
+        "isWholesaleAvailable": { "type": "boolean" },
+        "wholesaleMinQty": { "type": "number" },
+        "wholesalePrice": { "type": "number" },
+        "description": { "type": "string" },
+        "includes": { "type": "array" },
+        "images": { "type": "array" },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "badge": { "type": "string" },
+        "flashSale": { "type": "boolean" },
+        "sellerId": { "type": "string" },
+        "storeId": { "type": "string" },
+        "storeName": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      }
+    },
+    "Order": {
+      "collection": "orders",
+      "fields": {
+        "orderId": { "type": "string", "required": true },
+        "customerId": { "type": "string" },
+        "customer": { "type": "map", "required": true },
+        "items": { "type": "array", "required": true },
+        "subtotal": { "type": "number", "required": true },
+        "shippingFee": { "type": "number", "required": true },
+        "discount": { "type": "number" },
+        "grandTotal": { "type": "number", "required": true },
+        "paymentMethod": { "type": "string", "required": true },
+        "paymentStatus": { "type": "string", "required": true },
+        "orderStatus": { "type": "string", "required": true },
+        "courierName": { "type": "string" },
+        "trackingNumber": { "type": "string" },
+        "createdAt": { "type": "string", "required": true },
+        "trackingLogs": { "type": "array" },
+        "storeIds": { "type": "array" }
+      }
+    },
+    "Enquiry": {
+      "collection": "enquiries",
+      "fields": {
+        "id": { "type": "string", "required": true },
+        "name": { "type": "string", "required": true },
+        "email": { "type": "string" },
+        "phone": { "type": "string", "required": true },
+        "subject": { "type": "string", "required": true },
+        "message": { "type": "string", "required": true },
+        "status": { "type": "string", "required": true },
+        "createdAt": { "type": "string", "required": true }
+      }
+    },
+    "Category": {
+      "collection": "categories",
+      "fields": {
+        "id": { "type": "string", "required": true },
+        "name": { "type": "string", "required": true },
+        "slug": { "type": "string", "required": true },
+        "iconName": { "type": "string" },
+        "itemCount": { "type": "number" },
+        "image": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "description": { "type": "string" },
+        "featured": { "type": "boolean" },
+        "subcategories": { "type": "array" }
+      }
+    },
+    "Banner": {
+      "collection": "banners",
+      "fields": {
+        "id": { "type": "string", "required": true },
+        "title": { "type": "string", "required": true },
+        "subtitle": { "type": "string" },
+        "badge": { "type": "string" },
+        "ctaText": { "type": "string" },
+        "imageUrl": { "type": "string", "required": true },
+        "bgColor": { "type": "string" },
+        "textColor": { "type": "string" },
+        "isActive": { "type": "boolean" }
+      }
+    },
+    "Review": {
+      "collection": "reviews",
+      "fields": {
+        "id": { "type": "string", "required": true },
+        "productId": { "type": "string", "required": true },
+        "userName": { "type": "string", "required": true },
+        "userCity": { "type": "string" },
+        "rating": { "type": "number", "required": true },
+        "comment": { "type": "string", "required": true },
+        "date": { "type": "string", "required": true },
+        "verifiedPurchase": { "type": "boolean" }
+      }
+    },
+    "SellerApplication": {
+      "collection": "sellerApplications",
+      "fields": {
+        "id": { "type": "string", "required": true },
+        "sellerId": { "type": "string" },
+        "storeName": { "type": "string", "required": true },
+        "sellerName": { "type": "string" },
+        "email": { "type": "string", "required": true },
+        "phone": { "type": "string", "required": true },
+        "city": { "type": "string" },
+        "status": { "type": "string", "required": true },
+        "createdAt": { "type": "string", "required": true }
+      }
+    },
+    "SellerStore": {
+      "collection": "sellerStores",
+      "fields": {
+        "id": { "type": "string", "required": true },
+        "sellerId": { "type": "string", "required": true },
+        "storeName": { "type": "string", "required": true },
+        "slug": { "type": "string", "required": true },
+        "city": { "type": "string" },
+        "totalSales": { "type": "number" },
+        "walletBalance": { "type": "number" },
+        "commissionRate": { "type": "number" },
+        "status": { "type": "string", "required": true },
+        "isVerified": { "type": "boolean" },
+        "createdAt": { "type": "string", "required": true }
+      }
+    },
+    "SellerPayout": {
+      "collection": "sellerPayouts",
+      "fields": {
+        "id": { "type": "string", "required": true },
+        "storeId": { "type": "string", "required": true },
+        "sellerId": { "type": "string", "required": true },
+        "amount": { "type": "number", "required": true },
+        "status": { "type": "string", "required": true },
+        "method": { "type": "string", "required": true },
+        "accountDetails": { "type": "string", "required": true },
+        "transactionReference": { "type": "string" },
+        "requestedAt": { "type": "string", "required": true }
+      }
+    }
+  }
+}

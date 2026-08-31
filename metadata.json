@@ -1,0 +1,6 @@
+{
+  "name": "Zentor - Premier All-Category Mega Marketplace",
+  "description": "Zentor - Pakistan's Premier All-Category Multi-Vendor Mega Marketplace with automated order confirmation & dispatch email workflows, live courier tracking, vendor management, and unified admin control unit.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
