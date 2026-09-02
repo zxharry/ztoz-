@@ -125,18 +125,177 @@ function MainMarketplaceApp() {
       .catch(() => {});
   };
 
+  // Helper: map current view state to clean canonical URL path
+  const getPathForState = (tab: string, storeSlug: string, laptop: Product | null) => {
+    switch (tab) {
+      case 'store':
+        return storeSlug ? `/store/${encodeURIComponent(storeSlug)}` : '/stores';
+      case 'product-detail':
+        return laptop ? `/product/${encodeURIComponent(laptop.id)}` : '/shop';
+      case 'shop':
+        return '/shop';
+      case 'categories':
+        return '/categories';
+      case 'stores':
+      case 'all-stores':
+        return '/stores';
+      case 'wholesale':
+        return '/wholesale';
+      case 'cart':
+        return '/cart';
+      case 'checkout':
+        return '/checkout';
+      case 'confirm-order':
+      case 'confirmation':
+        return '/confirm-order';
+      case 'tracking':
+        return '/track-order';
+      case 'account':
+        return '/account';
+      case 'become-seller':
+      case 'seller-registration':
+        return '/become-seller';
+      case 'seller-dashboard':
+        return '/seller-dashboard';
+      case 'admin':
+        return '/admin';
+      case 'contact':
+        return '/contact';
+      case 'warranty':
+        return '/warranty';
+      case 'return':
+        return '/return';
+      case 'terms':
+        return '/terms';
+      case 'privacy':
+        return '/privacy';
+      case 'home':
+      default:
+        return '/';
+    }
+  };
+
+  // Helper: parse current URL path into route state
+  const parseRouteFromUrl = (currentLaptops: Product[]) => {
+    const rawPath = window.location.pathname.replace(/\/+$/, '') || '/';
+    const search = window.location.search;
+
+    if (rawPath.startsWith('/store/')) {
+      const slug = decodeURIComponent(rawPath.replace('/store/', ''));
+      if (slug) {
+        return { tab: 'store', storeSlug: slug, laptop: null, category: null };
+      }
+    } else if (rawPath.startsWith('/product/')) {
+      const prodId = decodeURIComponent(rawPath.replace('/product/', ''));
+      const matched = currentLaptops.find(p => String(p.id) === prodId);
+      return { tab: 'product-detail', storeSlug: '', laptopId: prodId, laptop: matched || null, category: null };
+    } else if (rawPath === '/shop') {
+      return { tab: 'shop', storeSlug: '', laptop: null, category: null };
+    } else if (rawPath === '/categories') {
+      return { tab: 'categories', storeSlug: '', laptop: null, category: null };
+    } else if (rawPath.startsWith('/category/')) {
+      const cat = decodeURIComponent(rawPath.replace('/category/', ''));
+      return { tab: 'shop', storeSlug: '', laptop: null, category: cat };
+    } else if (rawPath === '/stores' || rawPath === '/all-stores') {
+      return { tab: 'stores', storeSlug: '', laptop: null, category: null };
+    } else if (rawPath === '/wholesale') {
+      return { tab: 'wholesale', storeSlug: '', laptop: null, category: null };
+    } else if (rawPath === '/cart') {
+      return { tab: 'cart', storeSlug: '', laptop: null, category: null };
+    } else if (rawPath === '/checkout') {
+      return { tab: 'checkout', storeSlug: '', laptop: null, category: null };
+    } else if (rawPath === '/confirm-order' || rawPath.includes('confirm-order') || (search.includes('orderId=') && search.includes('token='))) {
+      return { tab: 'confirm-order', storeSlug: '', laptop: null, category: null };
+    } else if (rawPath === '/track-order' || rawPath === '/tracking' || rawPath.includes('track-order') || search.includes('track')) {
+      return { tab: 'tracking', storeSlug: '', laptop: null, category: null };
+    } else if (rawPath === '/account') {
+      return { tab: 'account', storeSlug: '', laptop: null, category: null };
+    } else if (rawPath === '/become-seller' || rawPath === '/seller-registration') {
+      return { tab: 'become-seller', storeSlug: '', laptop: null, category: null };
+    } else if (rawPath === '/seller-dashboard' || rawPath === '/seller-hub') {
+      return { tab: 'seller-dashboard', storeSlug: '', laptop: null, category: null };
+    } else if (rawPath === '/admin') {
+      return { tab: 'admin', storeSlug: '', laptop: null, category: null };
+    } else if (rawPath === '/contact') {
+      return { tab: 'contact', storeSlug: '', laptop: null, category: null };
+    } else if (rawPath === '/warranty') {
+      return { tab: 'warranty', storeSlug: '', laptop: null, category: null };
+    } else if (rawPath === '/return') {
+      return { tab: 'return', storeSlug: '', laptop: null, category: null };
+    } else if (rawPath === '/terms') {
+      return { tab: 'terms', storeSlug: '', laptop: null, category: null };
+    } else if (rawPath === '/privacy') {
+      return { tab: 'privacy', storeSlug: '', laptop: null, category: null };
+    }
+    return { tab: 'home', storeSlug: '', laptop: null, category: null };
+  };
+
   useEffect(() => {
     refreshCatalogData();
 
-    // Detect direct deep links (e.g. from email links /confirm-order?orderId=...&token=...)
-    const path = window.location.pathname;
-    const search = window.location.search;
-    if (path.includes('confirm-order') || (search.includes('orderId=') && search.includes('token='))) {
-      setActiveTab('confirm-order');
-    } else if (path.includes('track-order') || search.includes('track')) {
-      setActiveTab('tracking');
+    // Initial URL synchronization on page load
+    const initial = parseRouteFromUrl(laptops);
+    if (initial.tab && initial.tab !== 'home') {
+      setActiveTab(initial.tab);
+    }
+    if (initial.storeSlug) {
+      setSelectedStoreSlug(initial.storeSlug);
+    }
+    if (initial.category) {
+      setSelectedCategory(initial.category);
+    }
+    if (initial.laptop) {
+      setSelectedLaptop(initial.laptop);
     }
   }, []);
+
+  // Update product selection when catalog loads if initial URL was a product
+  useEffect(() => {
+    if (activeTab === 'product-detail' && laptops.length > 0) {
+      const rawPath = window.location.pathname.replace(/\/+$/, '') || '/';
+      if (rawPath.startsWith('/product/')) {
+        const prodId = decodeURIComponent(rawPath.replace('/product/', ''));
+        const matched = laptops.find(p => String(p.id) === prodId);
+        if (matched && (!selectedLaptop || selectedLaptop.id !== matched.id)) {
+          setSelectedLaptop(matched);
+        }
+      }
+    }
+  }, [laptops]);
+
+  // Synchronize Browser Address Bar & History PushState on tab/store/product change
+  useEffect(() => {
+    const targetPath = getPathForState(activeTab, selectedStoreSlug, selectedLaptop);
+    const currentPath = window.location.pathname;
+    
+    if (currentPath !== targetPath) {
+      const preserveSearch = (activeTab === 'confirm-order' || activeTab === 'tracking') ? window.location.search : '';
+      window.history.pushState(
+        { activeTab, selectedStoreSlug, laptopId: selectedLaptop?.id },
+        '',
+        targetPath + preserveSearch
+      );
+    }
+  }, [activeTab, selectedStoreSlug, selectedLaptop?.id]);
+
+  // Listen to Browser Back and Forward Navigation (PopState)
+  useEffect(() => {
+    const handlePopState = () => {
+      const route = parseRouteFromUrl(laptops);
+      if (route.tab) setActiveTab(route.tab);
+      if (route.storeSlug) setSelectedStoreSlug(route.storeSlug);
+      if (route.category) setSelectedCategory(route.category);
+      if (route.laptop) {
+        setSelectedLaptop(route.laptop);
+      } else if (route.laptopId) {
+        const match = laptops.find(p => String(p.id) === route.laptopId);
+        if (match) setSelectedLaptop(match);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [laptops]);
 
   // Scroll to top on page change
   useEffect(() => {
@@ -330,7 +489,12 @@ function MainMarketplaceApp() {
         )}
 
         {(activeTab === 'become-seller' || activeTab === 'seller-registration') && (
-          <BecomeSellerPage categories={categories} setActiveTab={setActiveTab} />
+          <BecomeSellerPage 
+            categories={categories} 
+            setActiveTab={setActiveTab} 
+            setSelectedStoreSlug={setSelectedStoreSlug}
+            onSelectProduct={handleSelectLaptop}
+          />
         )}
 
         {activeTab === 'seller-dashboard' && (

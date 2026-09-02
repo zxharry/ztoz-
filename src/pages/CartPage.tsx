@@ -137,13 +137,22 @@ export const CartPage: React.FC<CartPageProps> = ({
                     alt={prod.name}
                     className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                   />
-                  <div className="min-w-0">
+                  <div className="min-w-0 space-y-0.5">
                     <span className="text-[10px] font-bold text-amber-600 uppercase">{prod.brand} • {prod.category}</span>
                     <h3 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm line-clamp-1">{prod.name}</h3>
+                    {prod.description && (
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 italic">
+                        {prod.description}
+                      </p>
+                    )}
                     <div className="text-xs font-black text-slate-900 dark:text-white mt-1">
                       PKR {price.toLocaleString()}
                     </div>
-                    <span className="text-[10px] text-slate-400">Condition: {prod.condition || 'Fresh Imported'}</span>
+                    <div className="flex items-center gap-2 text-[10px] text-slate-400">
+                      <span>Condition: <strong className="text-slate-700 dark:text-slate-300">{prod.condition || 'Fresh Imported'}</strong></span>
+                      <span>•</span>
+                      <span className="text-emerald-600 font-bold">{prod.warranty || 'Checking Warranty'}</span>
+                    </div>
                   </div>
                 </div>
 

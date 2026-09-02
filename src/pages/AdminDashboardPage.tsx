@@ -12,6 +12,8 @@ import {
   AlertTriangle, 
   Mail, 
   RefreshCw, 
+  RotateCcw,
+  User,
   Eye, 
   PhoneCall, 
   DollarSign, 
@@ -45,7 +47,22 @@ import {
   Monitor,
   Activity,
   Clock,
-  Phone
+  Phone,
+  Store,
+  Ban,
+  Calendar,
+  History,
+  UserX,
+  ChevronRight,
+  AlertCircle,
+  CalendarClock,
+  Unlock,
+  FileText,
+  SlidersHorizontal,
+  Layers,
+  CheckCircle,
+  Copy,
+  Info
 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { Product, Order, StoreSettings, EmailLog, CategoryItem, MarketplaceBanner, DailySalesReport, SiteAnalyticsSummary, SellerApplication, SellerStore, SellerPayout } from '../types';
@@ -77,7 +94,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 }) => {
   const { user, token, openAuthModal } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'categories' | 'products' | 'banners' | 'orders' | 'inventory' | 'sellers' | 'payouts' | 'reports' | 'settings' | 'emails'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'stores' | 'categories' | 'products' | 'banners' | 'orders' | 'inventory' | 'sellers' | 'payouts' | 'reports' | 'settings' | 'emails'>('overview');
   const [orders, setOrders] = useState<Order[]>([]);
   const [emailLogs, setEmailLogs] = useState<EmailLog[]>([]);
   const [dailyReports, setDailyReports] = useState<DailySalesReport[]>([]);
@@ -91,6 +108,33 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [payoutRefInput, setPayoutRefInput] = useState('');
   const [payoutModalOpen, setPayoutModalOpen] = useState(false);
   const [loadingAction, setLoadingAction] = useState(false);
+
+  // Store Management & Lifecycle Control states
+  const [storeSearch, setStoreSearch] = useState('');
+  const [storeStatusFilter, setStoreStatusFilter] = useState<'all' | 'active' | 'temp_restricted' | 'perm_restricted' | 'deactivated' | 'scheduled_restriction' | 'deleted'>('all');
+  const [selectedStoreForAction, setSelectedStoreForAction] = useState<SellerStore | null>(null);
+  const [storeActionModalOpen, setStoreActionModalOpen] = useState(false);
+  const [storeActionType, setStoreActionType] = useState<'temp_restrict' | 'perm_restrict' | 'deactivate' | 'schedule_restrict' | 'restore' | 'delete' | null>(null);
+  const [storeActionReason, setStoreActionReason] = useState('Administrative review / compliance checking');
+  const [storeTempDurationHours, setStoreTempDurationHours] = useState<number>(24);
+  const [storeCustomEndDate, setStoreCustomEndDate] = useState('');
+  const [storeScheduledStartAt, setStoreScheduledStartAt] = useState('');
+  const [storeScheduledEndAt, setStoreScheduledEndAt] = useState('');
+  const [storeDeleteConfirmInput, setStoreDeleteConfirmInput] = useState('');
+  const [isExecutingStoreAction, setIsExecutingStoreAction] = useState(false);
+
+  // Store Details & Audit Logs Modals
+  const [storeDetailsModalOpen, setStoreDetailsModalOpen] = useState(false);
+  const [selectedStoreDetails, setSelectedStoreDetails] = useState<SellerStore | null>(null);
+  const [storeAuditLogsModalOpen, setStoreAuditLogsModalOpen] = useState(false);
+  const [storeAuditLogsList, setStoreAuditLogsList] = useState<any[]>([]);
+  const [loadingStoreAuditLogs, setLoadingStoreAuditLogs] = useState(false);
+  const [auditLogStoreFilter, setAuditLogStoreFilter] = useState<string>('all');
+
+  // Product Photo Upload & Gallery states
+  const [productImageInputUrl, setProductImageInputUrl] = useState('');
+  const [isUploadingProductImage, setIsUploadingProductImage] = useState(false);
+  const [dragOverUploadArea, setDragOverUploadArea] = useState(false);
 
   const [sendingReport, setSendingReport] = useState(false);
   const [sendingTelemetry, setSendingTelemetry] = useState(false);
@@ -308,6 +352,250 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     } catch (err) {
       showToast('Failed to update store status', 'error');
     }
+  };
+
+  // Open Store Action Modal
+  const handleOpenStoreAction = (store: SellerStore, type: 'temp_restrict' | 'perm_restrict' | 'deactivate' | 'schedule_restrict' | 'restore' | 'delete') => {
+    setSelectedStoreForAction(store);
+    setStoreActionType(type);
+    setStoreActionReason(
+      type === 'temp_restrict' ? 'Temporary restriction due to customer fulfillment review' :
+      type === 'perm_restrict' ? 'Permanent restriction due to policy violations' :
+      type === 'deactivate' ? 'Deactivated per merchant request or operational maintenance' :
+      type === 'schedule_restrict' ? 'Scheduled maintenance and holiday closure' :
+      type === 'restore' ? 'Re-activating store after verification resolution' :
+      'Permanent store removal'
+    );
+    setStoreTempDurationHours(24);
+    setStoreCustomEndDate('');
+    setStoreScheduledStartAt('');
+    setStoreScheduledEndAt('');
+    setStoreDeleteConfirmInput('');
+    setStoreActionModalOpen(true);
+  };
+
+  // Execute Store Action (Lifecycle control or Permanent Deletion)
+  const handleExecuteStoreAction = async () => {
+    if (!selectedStoreForAction || !storeActionType) return;
+    setIsExecutingStoreAction(true);
+
+    try {
+      if (storeActionType === 'delete') {
+        if (storeDeleteConfirmInput.trim().toLowerCase() !== selectedStoreForAction.storeName.trim().toLowerCase()) {
+          showToast(`Store name mismatch. Please type exactly "${selectedStoreForAction.storeName}" to confirm deletion.`, 'error');
+          setIsExecutingStoreAction(false);
+          return;
+        }
+
+        const res = await authFetch(`/api/admin/stores/${selectedStoreForAction.id}`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmedStoreName: storeDeleteConfirmInput.trim() })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message || `Store "${selectedStoreForAction.storeName}" permanently deleted.`, 'success');
+          setSellerStores(prev => prev.filter(s => s.id !== selectedStoreForAction.id));
+          setStoreActionModalOpen(false);
+          setSelectedStoreForAction(null);
+          fetchData();
+        } else {
+          showToast(data.message || data.error || 'Failed to delete store.', 'error');
+        }
+      } else {
+        // Lifecycle actions: temp_restrict, perm_restrict, deactivate, schedule_restrict, restore
+        const payload: any = {
+          action: storeActionType,
+          reason: storeActionReason.trim() || 'Administrative action'
+        };
+
+        if (storeActionType === 'temp_restrict') {
+          payload.durationHours = storeTempDurationHours;
+          if (storeCustomEndDate) {
+            payload.customEndDate = storeCustomEndDate;
+          }
+        } else if (storeActionType === 'schedule_restrict') {
+          if (!storeScheduledStartAt || !storeScheduledEndAt) {
+            showToast('Both scheduled start date and end date are required for scheduled restriction.', 'error');
+            setIsExecutingStoreAction(false);
+            return;
+          }
+          payload.scheduledStartAt = storeScheduledStartAt;
+          payload.scheduledEndAt = storeScheduledEndAt;
+        }
+
+        const res = await authFetch(`/api/admin/stores/${selectedStoreForAction.id}/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message || `Store action applied successfully!`, 'success');
+          setStoreActionModalOpen(false);
+          setSelectedStoreForAction(null);
+          fetchData();
+        } else {
+          showToast(data.message || data.error || 'Failed to apply store action.', 'error');
+        }
+      }
+    } catch (err) {
+      showToast('Network error while processing store action.', 'error');
+    } finally {
+      setIsExecutingStoreAction(false);
+    }
+  };
+
+  // Open Store Audit Logs Viewer
+  const handleOpenStoreAuditLogs = async (store?: SellerStore) => {
+    setLoadingStoreAuditLogs(true);
+    setStoreAuditLogsModalOpen(true);
+    setAuditLogStoreFilter(store ? store.id : 'all');
+    try {
+      const url = store ? `/api/admin/stores/${store.id}/audit-logs` : `/api/admin/store-audit-logs`;
+      const res = await authFetch(url);
+      const data = await res.json();
+      if (data.success && Array.isArray(data.logs)) {
+        setStoreAuditLogsList(data.logs);
+      } else {
+        setStoreAuditLogsList([]);
+      }
+    } catch {
+      setStoreAuditLogsList([]);
+    } finally {
+      setLoadingStoreAuditLogs(false);
+    }
+  };
+
+  // Open Store Details Modal
+  const handleViewStoreDetails = (store: SellerStore) => {
+    setSelectedStoreDetails(store);
+    setStoreDetailsModalOpen(true);
+  };
+
+  // Update Store Commission Rate
+  const handleUpdateCommission = async (storeId: string, commissionRate: number) => {
+    try {
+      const res = await authFetch(`/api/admin/stores/${storeId}/commission`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ commissionRate })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(`Commission updated to ${commissionRate}%`, 'success');
+        setSellerStores(prev => prev.map(s => s.id === storeId ? { ...s, commissionRate } : s));
+      } else {
+        showToast(data.error || 'Failed to update commission rate', 'error');
+      }
+    } catch {
+      showToast('Failed to update commission rate', 'error');
+    }
+  };
+
+  // Preset Catalog High-Res Product Photos
+  const PRESET_PRODUCT_IMAGES = [
+    { label: 'MacBook Pro Space Black', url: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=1000&q=80' },
+    { label: 'Dell XPS Business Laptop', url: 'https://images.unsplash.com/photo-1593642632823-8f785ba67e45?auto=format&fit=crop&w=1000&q=80' },
+    { label: 'iPhone 15 Pro Titanium', url: 'https://images.unsplash.com/photo-1511707171634-5f897ff02597?auto=format&fit=crop&w=1000&q=80' },
+    { label: 'Studio Hi-Res Headphones', url: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=1000&q=80' },
+    { label: 'Smartwatch Titanium Edition', url: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1000&q=80' },
+    { label: 'iPad Pro Liquid Retina', url: 'https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?auto=format&fit=crop&w=1000&q=80' },
+    { label: 'RGB Gaming Beast Laptop', url: 'https://images.unsplash.com/photo-1603302576837-37561b2e2302?auto=format&fit=crop&w=1000&q=80' }
+  ];
+
+  // Upload Product Photo Files (Multiple / Drag & Drop / File Input)
+  const handleProductImageFilesUpload = (files: FileList | File[]) => {
+    if (!files || files.length === 0) return;
+    setIsUploadingProductImage(true);
+
+    const fileArray = Array.from(files);
+    let loadedCount = 0;
+    const newImages: string[] = [];
+
+    fileArray.forEach(file => {
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const result = e.target?.result as string;
+        if (result) {
+          newImages.push(result);
+          // Try backend upload
+          try {
+            await fetch('/api/upload', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ image: result, filename: file.name })
+            });
+          } catch {}
+        }
+        loadedCount++;
+        if (loadedCount === fileArray.length) {
+          setEditingLaptop(prev => {
+            if (!prev) return prev;
+            const existing = Array.isArray(prev.images) ? prev.images : [];
+            return {
+              ...prev,
+              images: [...existing, ...newImages]
+            };
+          });
+          setIsUploadingProductImage(false);
+          showToast(`Successfully added ${newImages.length} product photo(s)!`, 'success');
+        }
+      };
+      reader.onerror = () => {
+        loadedCount++;
+        if (loadedCount === fileArray.length) {
+          setIsUploadingProductImage(false);
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  // Add Product Image from URL
+  const handleAddProductImageUrl = () => {
+    if (!productImageInputUrl.trim()) return;
+    const url = productImageInputUrl.trim();
+    setEditingLaptop(prev => {
+      if (!prev) return prev;
+      const existing = Array.isArray(prev.images) ? prev.images : [];
+      return {
+        ...prev,
+        images: [...existing, url]
+      };
+    });
+    setProductImageInputUrl('');
+    showToast('Image URL added to photo gallery!', 'success');
+  };
+
+  // Remove individual photo from product
+  const handleRemoveProductImage = (index: number) => {
+    setEditingLaptop(prev => {
+      if (!prev) return prev;
+      const existing = [...(Array.isArray(prev.images) ? prev.images : [])];
+      existing.splice(index, 1);
+      return {
+        ...prev,
+        images: existing
+      };
+    });
+  };
+
+  // Set selected photo as primary
+  const handleSetPrimaryProductImage = (index: number) => {
+    setEditingLaptop(prev => {
+      if (!prev) return prev;
+      const existing = [...(Array.isArray(prev.images) ? prev.images : [])];
+      if (index > 0 && index < existing.length) {
+        const [target] = existing.splice(index, 1);
+        existing.unshift(target);
+      }
+      return {
+        ...prev,
+        images: existing
+      };
+    });
+    showToast('Primary product display photo updated!', 'success');
   };
 
   // Disburse Payout
@@ -1416,11 +1704,12 @@ ${lowStockText}
       <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-slate-200 dark:border-slate-800 text-xs font-bold">
         {[
           { id: 'overview', label: 'Overview & Stats', icon: BarChart3 },
+          { id: 'stores', label: `Store Management (${sellerStores.length})`, icon: Store },
           { id: 'categories', label: `Categories (${categories.length})`, icon: Grid },
           { id: 'products', label: `Products (${laptops.length})`, icon: Package },
           { id: 'banners', label: `Banners (${banners.length})`, icon: LayoutTemplate },
           { id: 'orders', label: `Orders (${orders.length})`, icon: ShoppingBag },
-          { id: 'sellers', label: `Vendors & Stores (${sellerApplications.filter(a => a.status === 'pending').length} New)`, icon: Users },
+          { id: 'sellers', label: `Seller Applications (${sellerApplications.filter(a => a.status === 'pending').length} New)`, icon: Users },
           { id: 'payouts', label: `Payouts (${payoutRequests.filter(p => p.status === 'pending').length} Pending)`, icon: DollarSign },
           { id: 'inventory', label: `Inventory & Refill`, icon: AlertTriangle },
           { id: 'reports', label: 'Daily Sales Reports', icon: Mail },
@@ -1603,6 +1892,499 @@ ${lowStockText}
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* TAB: STORE MANAGEMENT & LIFECYCLE CONTROL */}
+      {activeTab === 'stores' && (
+        <div className="space-y-6">
+          {/* Header & Controls */}
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-6 shadow-xs">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-black uppercase text-amber-500 tracking-wider">Enterprise Multi-Vendor Governance</span>
+                </div>
+                <h2 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2.5">
+                  <Store className="w-6 h-6 text-amber-500" />
+                  <span>Store Management & Lifecycle Control</span>
+                  <span className="bg-amber-500/20 text-amber-500 text-xs px-2.5 py-0.5 rounded-full font-bold">
+                    {sellerStores.length} Registered
+                  </span>
+                </h2>
+                <p className="text-xs text-slate-500 max-w-2xl mt-1">
+                  Manage vendor stores, configure custom commission rates, enforce temporary or permanent restrictions, schedule future operational closures, and securely delete stores with mandatory name-matching verification and complete audit logging.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  onClick={() => handleOpenStoreAuditLogs()}
+                  className="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center gap-2 transition-all shadow-xs"
+                  title="View full audit trail of administrative actions across all stores"
+                >
+                  <History className="w-4 h-4 text-amber-500" />
+                  <span>System Audit Logs</span>
+                </button>
+
+                <button
+                  onClick={fetchData}
+                  className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs px-4 py-2.5 rounded-xl flex items-center gap-2 transition-all shadow-md"
+                  title="Refresh store listings and real-time statuses"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  <span>Refresh Stores</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Quick Metrics Bar */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                <div className="text-[10px] font-bold text-slate-400 uppercase">Total Stores</div>
+                <div className="text-xl font-black text-slate-900 dark:text-white mt-1">{sellerStores.length}</div>
+              </div>
+              <div className="bg-emerald-50/50 dark:bg-emerald-950/20 p-4 rounded-2xl border border-emerald-200 dark:border-emerald-900/30">
+                <div className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase">Active</div>
+                <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+                  {sellerStores.filter(s => s.status === 'active' || s.status === 'approved').length}
+                </div>
+              </div>
+              <div className="bg-amber-50/50 dark:bg-amber-950/20 p-4 rounded-2xl border border-amber-200 dark:border-amber-900/30">
+                <div className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase">Temp Restricted</div>
+                <div className="text-xl font-black text-amber-600 dark:text-amber-400 mt-1">
+                  {sellerStores.filter(s => s.status === 'temp_restricted').length}
+                </div>
+              </div>
+              <div className="bg-rose-50/50 dark:bg-rose-950/20 p-4 rounded-2xl border border-rose-200 dark:border-rose-900/30">
+                <div className="text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase">Perm Restricted</div>
+                <div className="text-xl font-black text-rose-600 dark:text-rose-400 mt-1">
+                  {sellerStores.filter(s => s.status === 'perm_restricted').length}
+                </div>
+              </div>
+              <div className="bg-purple-50/50 dark:bg-purple-950/20 p-4 rounded-2xl border border-purple-200 dark:border-purple-900/30">
+                <div className="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase">Scheduled Window</div>
+                <div className="text-xl font-black text-purple-600 dark:text-purple-400 mt-1">
+                  {sellerStores.filter(s => s.status === 'scheduled_restriction').length}
+                </div>
+              </div>
+              <div className="bg-slate-100/70 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-300 dark:border-slate-700">
+                <div className="text-[10px] font-bold text-slate-500 uppercase">Deactivated / Off</div>
+                <div className="text-xl font-black text-slate-700 dark:text-slate-300 mt-1">
+                  {sellerStores.filter(s => s.status === 'deactivated').length}
+                </div>
+              </div>
+            </div>
+
+            {/* Filters and Search */}
+            <div className="flex flex-col md:flex-row items-center gap-3 pt-2">
+              <div className="relative flex-1 w-full">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                <input
+                  type="text"
+                  placeholder="Search stores by name, ID, manager email, phone, city..."
+                  value={storeSearch}
+                  onChange={(e) => setStoreSearch(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500"
+                />
+                {storeSearch && (
+                  <button
+                    onClick={() => setStoreSearch('')}
+                    className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              {/* Status Filter Pills */}
+              <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto pb-1 md:pb-0 text-xs">
+                {[
+                  { id: 'all', label: `All (${sellerStores.length})` },
+                  { id: 'active', label: `Active (${sellerStores.filter(s => s.status === 'active' || s.status === 'approved').length})` },
+                  { id: 'temp_restricted', label: `Temp Restricted (${sellerStores.filter(s => s.status === 'temp_restricted').length})` },
+                  { id: 'perm_restricted', label: `Perm Restricted (${sellerStores.filter(s => s.status === 'perm_restricted').length})` },
+                  { id: 'scheduled_restriction', label: `Scheduled (${sellerStores.filter(s => s.status === 'scheduled_restriction').length})` },
+                  { id: 'deactivated', label: `Deactivated (${sellerStores.filter(s => s.status === 'deactivated').length})` }
+                ].map(item => (
+                  <button
+                    key={item.id}
+                    onClick={() => setStoreStatusFilter(item.id as any)}
+                    className={`px-3 py-2 rounded-xl font-bold whitespace-nowrap transition-all ${
+                      storeStatusFilter === item.id
+                        ? 'bg-amber-500 text-slate-950 shadow-sm'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Stores Listing Cards & Table */}
+          {sellerStores.filter(store => {
+            if (storeStatusFilter !== 'all') {
+              if (storeStatusFilter === 'active' && store.status !== 'active' && store.status !== 'approved') return false;
+              if (storeStatusFilter !== 'active' && store.status !== storeStatusFilter) return false;
+            }
+            if (storeSearch.trim()) {
+              const q = storeSearch.toLowerCase();
+              return (
+                store.storeName?.toLowerCase().includes(q) ||
+                store.id?.toLowerCase().includes(q) ||
+                store.sellerId?.toLowerCase().includes(q) ||
+                store.ownerEmail?.toLowerCase().includes(q) ||
+                store.contactPhone?.toLowerCase().includes(q) ||
+                store.city?.toLowerCase().includes(q) ||
+                store.slug?.toLowerCase().includes(q)
+              );
+            }
+            return true;
+          }).length === 0 ? (
+            <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8">
+              <Store className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto mb-3" />
+              <h3 className="text-base font-black text-slate-800 dark:text-white">No Stores Found</h3>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
+                No stores match your search criteria "{storeSearch}" or filter "{storeStatusFilter}".
+              </p>
+              <button
+                onClick={() => {
+                  setStoreSearch('');
+                  setStoreStatusFilter('all');
+                }}
+                className="mt-4 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl transition-all shadow-xs"
+              >
+                Clear Filters
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4">
+              {sellerStores
+                .filter(store => {
+                  if (storeStatusFilter !== 'all') {
+                    if (storeStatusFilter === 'active' && store.status !== 'active' && store.status !== 'approved') return false;
+                    if (storeStatusFilter !== 'active' && store.status !== storeStatusFilter) return false;
+                  }
+                  if (storeSearch.trim()) {
+                    const q = storeSearch.toLowerCase();
+                    return (
+                      store.storeName?.toLowerCase().includes(q) ||
+                      store.id?.toLowerCase().includes(q) ||
+                      store.sellerId?.toLowerCase().includes(q) ||
+                      store.ownerEmail?.toLowerCase().includes(q) ||
+                      store.contactPhone?.toLowerCase().includes(q) ||
+                      store.city?.toLowerCase().includes(q) ||
+                      store.slug?.toLowerCase().includes(q)
+                    );
+                  }
+                  return true;
+                })
+                .map((store) => {
+                  const isStoreActive = store.status === 'active' || store.status === 'approved';
+                  const isTempRestricted = store.status === 'temp_restricted';
+                  const isPermRestricted = store.status === 'perm_restricted';
+                  const isScheduled = store.status === 'scheduled_restriction';
+                  const isDeactivated = store.status === 'deactivated';
+
+                  return (
+                    <div
+                      key={store.id}
+                      className={`bg-white dark:bg-slate-900 rounded-3xl border transition-all p-5 sm:p-6 shadow-xs ${
+                        isTempRestricted 
+                          ? 'border-amber-300 dark:border-amber-900/50 bg-amber-50/20 dark:bg-amber-950/10' 
+                          : isPermRestricted
+                          ? 'border-rose-300 dark:border-rose-900/50 bg-rose-50/20 dark:bg-rose-950/10'
+                          : isScheduled
+                          ? 'border-purple-300 dark:border-purple-900/50 bg-purple-50/20 dark:bg-purple-950/10'
+                          : isDeactivated
+                          ? 'border-slate-300 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 opacity-80'
+                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                        {/* Store Main Info & Badges */}
+                        <div className="flex items-start gap-4">
+                          <div className="relative shrink-0">
+                            {store.logoUrl ? (
+                              <img
+                                src={store.logoUrl}
+                                alt={store.storeName}
+                                className="w-14 h-14 rounded-2xl object-cover border border-slate-200 dark:border-slate-800 shadow-xs"
+                              />
+                            ) : (
+                              <div className="w-14 h-14 rounded-2xl bg-linear-to-br from-amber-500/20 to-amber-600/30 flex items-center justify-center border border-amber-500/30 text-amber-600 font-black text-xl">
+                                {store.storeName?.charAt(0)?.toUpperCase() || 'S'}
+                              </div>
+                            )}
+                            <div className="absolute -bottom-1 -right-1">
+                              {isStoreActive ? (
+                                <span className="w-4 h-4 bg-emerald-500 border-2 border-white dark:border-slate-900 rounded-full flex items-center justify-center" title="Active">
+                                  <span className="w-1.5 h-1.5 bg-white rounded-full"></span>
+                                </span>
+                              ) : isTempRestricted ? (
+                                <span className="w-4 h-4 bg-amber-500 border-2 border-white dark:border-slate-900 rounded-full flex items-center justify-center" title="Temporarily Restricted">
+                                  <Clock className="w-2.5 h-2.5 text-white" />
+                                </span>
+                              ) : isPermRestricted ? (
+                                <span className="w-4 h-4 bg-rose-500 border-2 border-white dark:border-slate-900 rounded-full flex items-center justify-center" title="Permanently Restricted">
+                                  <Ban className="w-2.5 h-2.5 text-white" />
+                                </span>
+                              ) : isScheduled ? (
+                                <span className="w-4 h-4 bg-purple-500 border-2 border-white dark:border-slate-900 rounded-full flex items-center justify-center" title="Scheduled Restriction">
+                                  <CalendarClock className="w-2.5 h-2.5 text-white" />
+                                </span>
+                              ) : (
+                                <span className="w-4 h-4 bg-slate-500 border-2 border-white dark:border-slate-900 rounded-full flex items-center justify-center" title="Deactivated">
+                                  <UserX className="w-2.5 h-2.5 text-white" />
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-base font-black text-slate-900 dark:text-white">
+                                {store.storeName}
+                              </h3>
+
+                              {store.isOfficialStore && (
+                                <span className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/30 text-[10px] font-black uppercase px-2 py-0.5 rounded-md flex items-center gap-1">
+                                  <ShieldCheck className="w-3 h-3" /> Official Store
+                                </span>
+                              )}
+
+                              {/* Status Pill */}
+                              {isStoreActive && (
+                                <span className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                                  <CheckCircle className="w-3 h-3" /> Active
+                                </span>
+                              )}
+                              {isTempRestricted && (
+                                <span className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                                  <Clock className="w-3 h-3" /> Temp Restricted
+                                </span>
+                              )}
+                              {isPermRestricted && (
+                                <span className="bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                                  <Ban className="w-3 h-3" /> Perm Restricted
+                                </span>
+                              )}
+                              {isScheduled && (
+                                <span className="bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/30 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                                  <CalendarClock className="w-3 h-3" /> Scheduled Window
+                                </span>
+                              )}
+                              {isDeactivated && (
+                                <span className="bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/30 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                                  <UserX className="w-3 h-3" /> Deactivated
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                              <span className="font-mono text-[11px] bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
+                                ID: {store.id}
+                              </span>
+                              <span>Slug: <strong className="text-slate-700 dark:text-slate-300">/{store.slug || store.id}</strong></span>
+                              <span>City: <strong className="text-slate-700 dark:text-slate-300">{store.city || 'Pakistan'}</strong></span>
+                              <span>Created: <strong className="text-slate-700 dark:text-slate-300">{store.createdAt ? new Date(store.createdAt).toLocaleDateString() : 'N/A'}</strong></span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 pt-0.5">
+                              <span>Manager: <strong className="text-slate-800 dark:text-slate-200">{store.ownerEmail || store.sellerId}</strong></span>
+                              {store.contactPhone && (
+                                <span>Phone: <strong className="text-slate-800 dark:text-slate-200">{store.contactPhone}</strong></span>
+                              )}
+                            </div>
+
+                            {/* Restriction Details Alert Banner if active */}
+                            {isTempRestricted && store.restriction && (
+                              <div className="mt-2 p-2.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                                <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                                <div>
+                                  <div className="font-bold">
+                                    Temporary Restriction in Effect
+                                    {store.restriction.expiresAt && ` (Auto-Expires: ${new Date(store.restriction.expiresAt).toLocaleString()})`}
+                                  </div>
+                                  <div className="text-[11px] opacity-90">Reason: {store.restriction.reason || 'Administrative review'}</div>
+                                </div>
+                              </div>
+                            )}
+
+                            {isPermRestricted && store.restriction && (
+                              <div className="mt-2 p-2.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl text-xs text-rose-800 dark:text-rose-300 flex items-start gap-2">
+                                <Ban className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                                <div>
+                                  <div className="font-bold">Store Permanently Restricted from Marketplace</div>
+                                  <div className="text-[11px] opacity-90">Reason: {store.restriction.reason || 'Policy violation'}</div>
+                                </div>
+                              </div>
+                            )}
+
+                            {isScheduled && store.restriction && (
+                              <div className="mt-2 p-2.5 bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 rounded-xl text-xs text-purple-800 dark:text-purple-300 flex items-start gap-2">
+                                <CalendarClock className="w-4 h-4 text-purple-500 shrink-0 mt-0.5" />
+                                <div>
+                                  <div className="font-bold">
+                                    Scheduled Restriction Window: {store.restriction.scheduledStartAt ? new Date(store.restriction.scheduledStartAt).toLocaleDateString() : ''} - {store.restriction.scheduledEndAt ? new Date(store.restriction.scheduledEndAt).toLocaleDateString() : ''}
+                                  </div>
+                                  <div className="text-[11px] opacity-90">Reason: {store.restriction.reason || 'Scheduled operational pause'}</div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Commercial Financials & Commission */}
+                        <div className="flex flex-wrap lg:flex-nowrap items-center gap-4 bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shrink-0">
+                          <div className="text-center min-w-[70px]">
+                            <div className="text-[10px] uppercase font-bold text-slate-400">Products</div>
+                            <div className="text-sm font-black text-slate-900 dark:text-white mt-0.5">
+                              {laptops.filter(p => p.storeId === store.id || p.sellerId === store.sellerId).length}
+                            </div>
+                          </div>
+
+                          <div className="w-px h-8 bg-slate-200 dark:bg-slate-700 hidden sm:block"></div>
+
+                          <div className="text-center min-w-[85px]">
+                            <div className="text-[10px] uppercase font-bold text-slate-400">Balance</div>
+                            <div className="text-sm font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
+                              PKR {(store.walletBalance || 0).toLocaleString()}
+                            </div>
+                          </div>
+
+                          <div className="w-px h-8 bg-slate-200 dark:bg-slate-700 hidden sm:block"></div>
+
+                          <div className="text-center min-w-[85px]">
+                            <div className="text-[10px] uppercase font-bold text-slate-400">Total Sales</div>
+                            <div className="text-sm font-black text-slate-900 dark:text-white mt-0.5">
+                              PKR {(store.totalSales || 0).toLocaleString()}
+                            </div>
+                          </div>
+
+                          <div className="w-px h-8 bg-slate-200 dark:bg-slate-700 hidden sm:block"></div>
+
+                          <div className="flex items-center gap-2">
+                            <div className="text-right">
+                              <div className="text-[10px] uppercase font-bold text-slate-400">Fee</div>
+                              <div className="text-xs font-black text-slate-700 dark:text-slate-300">
+                                {store.commissionRate ?? 5}%
+                              </div>
+                            </div>
+                            <input
+                              type="number"
+                              min="0"
+                              max="50"
+                              defaultValue={store.commissionRate ?? 5}
+                              onBlur={(e) => {
+                                const val = Number(e.target.value);
+                                if (!isNaN(val) && val >= 0 && val <= 100) {
+                                  handleUpdateCommission(store.id, val);
+                                }
+                              }}
+                              className="w-14 px-1.5 py-1 text-xs font-bold text-center border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900"
+                              title="Click outside to save commission %"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Action Button Strip */}
+                      <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            onClick={() => handleViewStoreDetails(store)}
+                            className="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all"
+                            title="View store policies, bank details, and products"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-amber-500" />
+                            <span>Store Details</span>
+                          </button>
+
+                          <button
+                            onClick={() => handleOpenStoreAuditLogs(store)}
+                            className="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all"
+                            title="View full audit log for this store"
+                          >
+                            <History className="w-3.5 h-3.5 text-blue-500" />
+                            <span>Audit Trail</span>
+                          </button>
+                        </div>
+
+                        {/* Lifecycle & Deletion Actions */}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {/* If not active, show Restore option */}
+                          {!isStoreActive && (
+                            <button
+                              onClick={() => handleOpenStoreAction(store, 'restore')}
+                              className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-xs"
+                              title="Restore store to active marketplace listing"
+                            >
+                              <Unlock className="w-3.5 h-3.5" />
+                              <span>Restore to Active</span>
+                            </button>
+                          )}
+
+                          {/* Temporary Restriction */}
+                          <button
+                            onClick={() => handleOpenStoreAction(store, 'temp_restrict')}
+                            className="bg-amber-100 dark:bg-amber-950/50 hover:bg-amber-200 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-200 text-xs font-bold px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-800/50 flex items-center gap-1.5 transition-all"
+                            title="Restrict store temporarily with custom expiration"
+                          >
+                            <Clock className="w-3.5 h-3.5 text-amber-600" />
+                            <span>Temp Restrict</span>
+                          </button>
+
+                          {/* Permanent Restriction */}
+                          <button
+                            onClick={() => handleOpenStoreAction(store, 'perm_restrict')}
+                            className="bg-rose-100 dark:bg-rose-950/50 hover:bg-rose-200 dark:hover:bg-rose-900/60 text-rose-900 dark:text-rose-200 text-xs font-bold px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-800/50 flex items-center gap-1.5 transition-all"
+                            title="Permanently ban store from marketplace"
+                          >
+                            <Ban className="w-3.5 h-3.5 text-rose-600" />
+                            <span>Perm Restrict</span>
+                          </button>
+
+                          {/* Scheduled Restriction */}
+                          <button
+                            onClick={() => handleOpenStoreAction(store, 'schedule_restrict')}
+                            className="bg-purple-100 dark:bg-purple-950/50 hover:bg-purple-200 dark:hover:bg-purple-900/60 text-purple-900 dark:text-purple-200 text-xs font-bold px-3 py-2 rounded-xl border border-purple-300 dark:border-purple-800/50 flex items-center gap-1.5 transition-all"
+                            title="Schedule future operational closure window"
+                          >
+                            <CalendarClock className="w-3.5 h-3.5 text-purple-600" />
+                            <span>Schedule</span>
+                          </button>
+
+                          {/* Deactivate */}
+                          {isStoreActive && (
+                            <button
+                              onClick={() => handleOpenStoreAction(store, 'deactivate')}
+                              className="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 flex items-center gap-1.5 transition-all"
+                              title="Deactivate store without deleting data"
+                            >
+                              <UserX className="w-3.5 h-3.5 text-slate-500" />
+                              <span>Deactivate</span>
+                            </button>
+                          )}
+
+                          {/* Permanent Deletion */}
+                          <button
+                            onClick={() => handleOpenStoreAction(store, 'delete')}
+                            className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-xs"
+                            title="Permanently remove store and related data with confirmation"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Delete Store</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
         </div>
       )}
 
@@ -3528,7 +4310,7 @@ ${lowStockText}
                 </div>
 
                 <div>
-                  <label className="font-bold block mb-1">SKU</label>
+                  <label className="font-bold block mb-1">SKU / Serial ID</label>
                   <input
                     type="text"
                     value={editingLaptop.sku || ''}
@@ -3549,16 +4331,300 @@ ${lowStockText}
                 </div>
               </div>
 
-              {/* Image URL */}
-              <div>
-                <label className="font-bold block mb-1">Image URL (Primary Photo) *</label>
-                <input
-                  type="text"
-                  required
-                  value={editingLaptop.images?.[0] || ''}
-                  onChange={(e) => setEditingLaptop({ ...editingLaptop, images: [e.target.value] })}
-                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
+              {/* Physical, Battery & Connectivity Details */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div>
+                  <label className="font-bold block mb-1">Color / Finish</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Space Gray, Titanium"
+                    value={editingLaptop.color || ''}
+                    onChange={(e) => setEditingLaptop({ ...editingLaptop, color: e.target.value })}
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold block mb-1">Battery Health & Backup</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 100% Health / 6+ Hours"
+                    value={editingLaptop.batteryHealth || ''}
+                    onChange={(e) => setEditingLaptop({ ...editingLaptop, batteryHealth: e.target.value })}
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold block mb-1">Ports & Connectivity</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 2x Thunderbolt 4, HDMI, USB-C"
+                    value={editingLaptop.ports || ''}
+                    onChange={(e) => setEditingLaptop({ ...editingLaptop, ports: e.target.value })}
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold block mb-1">Weight / Dimensions</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 1.4 kg / Sleek Profile"
+                    value={editingLaptop.weight || ''}
+                    onChange={(e) => setEditingLaptop({ ...editingLaptop, weight: e.target.value })}
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
+                  />
+                </div>
+              </div>
+
+              {/* PRODUCT GENERAL DESCRIPTION & OVERVIEW */}
+              <div className="space-y-3 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <label className="font-black text-slate-900 dark:text-white flex items-center gap-1.5 text-xs">
+                      <FileText className="w-4 h-4 text-amber-500" />
+                      <span>Product General Description & Buyer Overview *</span>
+                    </label>
+                    <p className="text-[11px] text-slate-500">
+                      This description is shown prominently to customers when they view, evaluate, and buy the product.
+                    </p>
+                  </div>
+                  
+                  {/* Quick Auto-Template Helpers */}
+                  <div className="flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const template = `The ${editingLaptop.name || 'Device'} is tested, verified, and comes in ${editingLaptop.condition || 'Fresh Imported'} condition.\n\nKey Highlights:\n• Fast and responsive performance with ${editingLaptop.processor || 'high-speed processor'}\n• ${editingLaptop.ram || 'High capacity RAM'} paired with ${editingLaptop.storage || 'ultra-fast SSD'}\n• Crystal-clear ${editingLaptop.displaySize || 'vibrant display'}\n• Backed by Zentor Store's genuine ${editingLaptop.warranty || '1 Month Checking Warranty'}.`;
+                        setEditingLaptop({ ...editingLaptop, description: template });
+                      }}
+                      className="text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500 hover:text-slate-950 px-2 py-1 rounded-lg border border-amber-500/20 transition-all cursor-pointer flex items-center gap-1"
+                    >
+                      <Sparkles className="w-3 h-3" /> Auto-Format Spec Description
+                    </button>
+                  </div>
+                </div>
+
+                <textarea
+                  rows={4}
+                  placeholder="Enter detailed product description, highlights, condition notes, aesthetic quality, and reasons to buy..."
+                  value={editingLaptop.description || ''}
+                  onChange={(e) => setEditingLaptop({ ...editingLaptop, description: e.target.value })}
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-xs leading-relaxed focus:ring-2 focus:ring-amber-500/30"
                 />
+
+                {/* What's In The Box helper */}
+                <div className="space-y-1.5 pt-2 border-t border-slate-200 dark:border-slate-700">
+                  <label className="font-bold text-[11px] text-slate-800 dark:text-slate-200 block">
+                    What's In The Box (Package Includes)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Original Box, Fast Charger 65W, Power Cable, Warranty Card (comma separated)"
+                    value={Array.isArray(editingLaptop.includes) ? editingLaptop.includes.join(', ') : (editingLaptop.includes || '')}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const arr = val.split(',').map(s => s.trim()).filter(Boolean);
+                      setEditingLaptop({ ...editingLaptop, includes: arr });
+                    }}
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Product Photos & Gallery Management */}
+              <div className="space-y-3 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <label className="font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <ImageIcon className="w-4 h-4 text-amber-500" />
+                      <span>Product Photos & Gallery *</span>
+                    </label>
+                    <p className="text-[11px] text-slate-500">
+                      Upload high-res photos, drag & drop files from your computer, or paste direct URLs.
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-100 dark:bg-amber-950/80 px-2.5 py-0.5 rounded-full self-start sm:self-auto">
+                    {(editingLaptop.images?.length || 0)} Photo(s) Attached
+                  </span>
+                </div>
+
+                {/* Drag & Drop Upload Zone */}
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragOverUploadArea(true);
+                  }}
+                  onDragLeave={() => setDragOverUploadArea(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragOverUploadArea(false);
+                    if (e.dataTransfer.files) {
+                      handleProductImageFilesUpload(e.dataTransfer.files);
+                    }
+                  }}
+                  className={`border-2 border-dashed rounded-2xl p-4 text-center transition-all cursor-pointer ${
+                    dragOverUploadArea 
+                      ? 'border-amber-500 bg-amber-500/10 scale-[1.01]' 
+                      : 'border-slate-300 dark:border-slate-600 hover:border-amber-500/60 bg-white dark:bg-slate-900/50'
+                  }`}
+                  onClick={() => {
+                    const inputEl = document.getElementById('product-file-upload-input');
+                    if (inputEl) inputEl.click();
+                  }}
+                >
+                  <input
+                    id="product-file-upload-input"
+                    type="file"
+                    multiple
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files) {
+                        handleProductImageFilesUpload(e.target.files);
+                      }
+                    }}
+                  />
+                  {isUploadingProductImage ? (
+                    <div className="flex items-center justify-center gap-2 py-2 text-amber-500">
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      <span className="font-bold text-xs">Processing and encoding product images...</span>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center gap-1.5 py-1">
+                      <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
+                        <Upload className="w-5 h-5" />
+                      </div>
+                      <div className="font-bold text-xs text-slate-800 dark:text-slate-200">
+                        Click to upload photos or drag & drop files here
+                      </div>
+                      <div className="text-[10px] text-slate-400">
+                        Supports JPG, PNG, WEBP, GIF (Multiple files allowed)
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Or Paste Image URL */}
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      type="url"
+                      placeholder="Paste image URL (e.g. https://images.unsplash.com/...)"
+                      value={productImageInputUrl}
+                      onChange={(e) => setProductImageInputUrl(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddProductImageUrl();
+                        }
+                      }}
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddProductImageUrl}
+                    className="bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1 transition-all shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add URL</span>
+                  </button>
+                </div>
+
+                {/* Quick Presets */}
+                <div className="space-y-1">
+                  <div className="text-[10px] font-bold uppercase text-slate-400">Quick High-Res Catalog Presets:</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {PRESET_PRODUCT_IMAGES.map((preset, pIdx) => (
+                      <button
+                        key={pIdx}
+                        type="button"
+                        onClick={() => {
+                          setEditingLaptop(prev => {
+                            if (!prev) return prev;
+                            const existing = Array.isArray(prev.images) ? prev.images : [];
+                            return { ...prev, images: [...existing, preset.url] };
+                          });
+                          showToast(`Added ${preset.label} photo!`, 'success');
+                        }}
+                        className="bg-white dark:bg-slate-900 hover:bg-amber-500/10 hover:border-amber-500/40 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-[10px] font-bold flex items-center gap-1 transition-all"
+                      >
+                        <Sparkles className="w-2.5 h-2.5 text-amber-500" />
+                        <span>{preset.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Gallery List Thumbnails */}
+                {Array.isArray(editingLaptop.images) && editingLaptop.images.length > 0 ? (
+                  <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+                    <div className="text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
+                      <span>Current Photos Gallery ({editingLaptop.images.length})</span>
+                      <span>★ First image is Primary Cover</span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {editingLaptop.images.map((imgUrl, imgIdx) => (
+                        <div
+                          key={imgIdx}
+                          className={`relative group rounded-xl overflow-hidden border bg-slate-900 aspect-video flex items-center justify-center ${
+                            imgIdx === 0 
+                              ? 'border-amber-500 ring-2 ring-amber-500/30' 
+                              : 'border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          <img
+                            src={imgUrl}
+                            alt=""
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              (e.target as any).src = 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?auto=format&fit=crop&w=600&q=80';
+                            }}
+                          />
+
+                          {/* Primary Badge */}
+                          {imgIdx === 0 && (
+                            <span className="absolute top-1.5 left-1.5 bg-amber-500 text-slate-950 font-black text-[9px] uppercase px-1.5 py-0.5 rounded shadow-sm flex items-center gap-0.5">
+                              ★ Primary
+                            </span>
+                          )}
+
+                          {/* Hover Actions */}
+                          <div className="absolute inset-0 bg-slate-950/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-1">
+                            {imgIdx !== 0 && (
+                              <button
+                                type="button"
+                                onClick={() => handleSetPrimaryProductImage(imgIdx)}
+                                className="bg-amber-500 hover:bg-amber-400 text-slate-950 p-1.5 rounded-lg text-[10px] font-black flex items-center gap-1"
+                                title="Make this the primary cover photo"
+                              >
+                                <Check className="w-3 h-3" />
+                                <span>Set Cover</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveProductImage(imgIdx)}
+                              className="bg-red-600 hover:bg-red-500 text-white p-1.5 rounded-lg text-[10px] font-black"
+                              title="Delete photo"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 rounded-xl text-amber-700 dark:text-amber-400 text-xs font-bold flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>Please upload or paste at least one photo for this product listing.</span>
+                  </div>
+                )}
               </div>
 
               {/* Toggles */}
@@ -4113,8 +5179,491 @@ ${lowStockText}
         </div>
       )}
 
-      {/* CONFIRMATION MODAL: DELETE CONFIRMATION */}
-      {deleteConfirmModal && deleteConfirmModal.isOpen && (
+      {/* MODAL: STORE LIFECYCLE ACTION & DELETION */}
+      {storeActionModalOpen && selectedStoreForAction && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                  storeActionType === 'delete' 
+                    ? 'bg-red-500/10 text-red-500' 
+                    : storeActionType === 'restore' 
+                    ? 'bg-emerald-500/10 text-emerald-500' 
+                    : 'bg-amber-500/10 text-amber-500'
+                }`}>
+                  {storeActionType === 'delete' ? (
+                    <Trash2 className="w-5 h-5" />
+                  ) : storeActionType === 'restore' ? (
+                    <RotateCcw className="w-5 h-5" />
+                  ) : storeActionType === 'perm_restrict' ? (
+                    <ShieldAlert className="w-5 h-5" />
+                  ) : storeActionType === 'schedule_restrict' ? (
+                    <Calendar className="w-5 h-5" />
+                  ) : (
+                    <Clock className="w-5 h-5" />
+                  )}
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-slate-900 dark:text-white">
+                    {storeActionType === 'delete' && 'Permanently Delete Store'}
+                    {storeActionType === 'temp_restrict' && 'Temporarily Restrict Store'}
+                    {storeActionType === 'perm_restrict' && 'Permanently Restrict Store'}
+                    {storeActionType === 'deactivate' && 'Deactivate Store'}
+                    {storeActionType === 'schedule_restrict' && 'Schedule Restriction Window'}
+                    {storeActionType === 'restore' && 'Restore Store to Active Status'}
+                  </h3>
+                  <p className="text-xs text-slate-500 font-medium">
+                    Store: <span className="font-bold text-slate-800 dark:text-slate-200">{selectedStoreForAction.storeName}</span>
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setStoreActionModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Content per action */}
+            {storeActionType === 'delete' ? (
+              <div className="space-y-4">
+                <div className="p-3.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 rounded-2xl text-xs text-red-800 dark:text-red-300 space-y-1.5">
+                  <div className="font-black flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>CRITICAL WARNING: This action cannot be reversed!</span>
+                  </div>
+                  <p className="text-[11px] leading-relaxed opacity-90">
+                    Deleting <strong>{selectedStoreForAction.storeName}</strong> will permanently remove the store profile, merchant configurations, associated catalog products, inventory counters, and vendor seller status from the database.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
+                    To confirm, please type the store name: <strong className="text-red-500 select-all font-mono">{selectedStoreForAction.storeName}</strong>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={`Type "${selectedStoreForAction.storeName}"`}
+                    value={storeDeleteConfirmInput}
+                    onChange={(e) => setStoreDeleteConfirmInput(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-red-300 dark:border-red-800/80 rounded-xl p-3 text-xs font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-red-500"
+                    autoFocus
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4 text-xs">
+                {/* Temporary restriction duration options */}
+                {storeActionType === 'temp_restrict' && (
+                  <div className="space-y-2.5">
+                    <label className="font-bold text-slate-800 dark:text-slate-200 block">
+                      Restriction Duration *
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[6, 12, 24, 48, 72, 168].map((hrs) => (
+                        <button
+                          key={hrs}
+                          type="button"
+                          onClick={() => {
+                            setStoreTempDurationHours(hrs);
+                            setStoreCustomEndDate('');
+                          }}
+                          className={`py-2 px-2.5 rounded-xl font-bold text-xs border text-center transition-all ${
+                            storeTempDurationHours === hrs && !storeCustomEndDate
+                              ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-xs'
+                              : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-amber-500/50'
+                          }`}
+                        >
+                          {hrs < 24 ? `${hrs} Hours` : `${hrs / 24} Day${hrs > 24 ? 's' : ''}`}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div>
+                      <label className="font-medium text-slate-500 block mb-1 text-[11px]">
+                        Or Set Exact Custom Expiration Date & Time:
+                      </label>
+                      <input
+                        type="datetime-local"
+                        value={storeCustomEndDate}
+                        onChange={(e) => setStoreCustomEndDate(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs font-medium"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Scheduled restriction options */}
+                {storeActionType === 'schedule_restrict' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="font-bold text-slate-800 dark:text-slate-200 block mb-1">
+                        Start Date & Time *
+                      </label>
+                      <input
+                        type="datetime-local"
+                        required
+                        value={storeScheduledStartAt}
+                        onChange={(e) => setStoreScheduledStartAt(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs font-medium"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-bold text-slate-800 dark:text-slate-200 block mb-1">
+                        End Date & Time *
+                      </label>
+                      <input
+                        type="datetime-local"
+                        required
+                        value={storeScheduledEndAt}
+                        onChange={(e) => setStoreScheduledEndAt(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs font-medium"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Reason / Admin note */}
+                <div>
+                  <label className="font-bold text-slate-800 dark:text-slate-200 block mb-1">
+                    {storeActionType === 'restore' ? 'Restoration Notes' : 'Reason / Policy Violation Note *'}
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder={
+                      storeActionType === 'restore'
+                        ? 'e.g. Compliance verified and KYC updated. Reinstating vendor status.'
+                        : 'e.g. Quality complaint investigation pending, or late order fulfillment rate exceeded threshold.'
+                    }
+                    value={storeActionReason}
+                    onChange={(e) => setStoreActionReason(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-xs font-medium resize-none"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Actions */}
+            <div className="flex gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={isExecutingStoreAction}
+                onClick={() => setStoreActionModalOpen(false)}
+                className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs py-3 rounded-xl transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={
+                  isExecutingStoreAction ||
+                  (storeActionType === 'delete' &&
+                    storeDeleteConfirmInput.trim().toLowerCase() !== selectedStoreForAction.storeName.trim().toLowerCase())
+                }
+                onClick={handleExecuteStoreAction}
+                className={`flex-1 font-black text-xs py-3 rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 ${
+                  storeActionType === 'delete'
+                    ? 'bg-red-600 hover:bg-red-700 text-white'
+                    : storeActionType === 'restore'
+                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                }`}
+              >
+                {isExecutingStoreAction ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Executing Action...</span>
+                  </>
+                ) : (
+                  <>
+                    {storeActionType === 'delete' && <Trash2 className="w-4 h-4" />}
+                    {storeActionType === 'restore' && <RotateCcw className="w-4 h-4" />}
+                    {storeActionType === 'temp_restrict' && <Clock className="w-4 h-4" />}
+                    {storeActionType === 'perm_restrict' && <ShieldAlert className="w-4 h-4" />}
+                    {storeActionType === 'schedule_restrict' && <Calendar className="w-4 h-4" />}
+                    {storeActionType === 'deactivate' && <Ban className="w-4 h-4" />}
+                    <span>Confirm & Execute</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: STORE DETAILS INSPECTOR */}
+      {selectedStoreDetails && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center font-black text-lg border border-amber-500/20">
+                  {selectedStoreDetails.storeLogo ? (
+                    <img src={selectedStoreDetails.storeLogo} alt="" className="w-full h-full object-cover rounded-2xl" />
+                  ) : (
+                    selectedStoreDetails.storeName.charAt(0).toUpperCase()
+                  )}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                      {selectedStoreDetails.storeName}
+                    </h3>
+                    <span className="text-[10px] font-mono text-slate-400">
+                      ID: {selectedStoreDetails.id}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 font-medium">
+                    Slug: <code className="text-amber-500 font-bold">zentor.pk/store/{selectedStoreDetails.storeSlug || selectedStoreDetails.id}</code>
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setSelectedStoreDetails(null)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Quick Status & Stats */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
+                <span className="text-[10px] text-slate-400 uppercase font-bold block">Status</span>
+                <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-black ${
+                  selectedStoreDetails.status === 'active'
+                    ? 'bg-emerald-500/10 text-emerald-500'
+                    : selectedStoreDetails.status === 'temporarily_restricted'
+                    ? 'bg-amber-500/10 text-amber-500'
+                    : selectedStoreDetails.status === 'permanently_restricted'
+                    ? 'bg-red-500/10 text-red-500'
+                    : 'bg-slate-500/10 text-slate-400'
+                }`}>
+                  {(selectedStoreDetails.status || 'Active').replace(/_/g, ' ').toUpperCase()}
+                </span>
+              </div>
+
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
+                <span className="text-[10px] text-slate-400 uppercase font-bold block">Catalog Items</span>
+                <span className="text-base font-black text-slate-900 dark:text-white mt-0.5 block">
+                  {selectedStoreDetails.totalProducts || 0} Products
+                </span>
+              </div>
+
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
+                <span className="text-[10px] text-slate-400 uppercase font-bold block">Total Sales</span>
+                <span className="text-base font-black text-amber-500 mt-0.5 block">
+                  PKR {(selectedStoreDetails.totalSales || 0).toLocaleString()}
+                </span>
+              </div>
+
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
+                <span className="text-[10px] text-slate-400 uppercase font-bold block">Created On</span>
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-1 block">
+                  {selectedStoreDetails.createdAt ? new Date(selectedStoreDetails.createdAt).toLocaleDateString() : 'N/A'}
+                </span>
+              </div>
+            </div>
+
+            {/* Merchant Details */}
+            <div className="space-y-3">
+              <h4 className="text-xs font-black uppercase text-slate-400 flex items-center gap-1.5">
+                <User className="w-3.5 h-3.5 text-amber-500" />
+                <span>Merchant / Owner Profile</span>
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+                <div>
+                  <span className="text-slate-400 block text-[11px]">Owner Full Name:</span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {selectedStoreDetails.ownerName || 'Verified Merchant'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[11px]">Owner Email:</span>
+                  <span className="font-bold text-slate-900 dark:text-white font-mono">
+                    {selectedStoreDetails.ownerEmail || 'N/A'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[11px]">Contact Phone / Mobile:</span>
+                  <span className="font-bold text-slate-900 dark:text-white font-mono">
+                    {selectedStoreDetails.ownerPhone || 'N/A'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[11px]">CNIC / Tax NTN:</span>
+                  <span className="font-bold text-slate-900 dark:text-white font-mono">
+                    {selectedStoreDetails.taxNumber || selectedStoreDetails.cnic || 'Verified'}
+                  </span>
+                </div>
+                <div className="sm:col-span-2">
+                  <span className="text-slate-400 block text-[11px]">Store Business Address:</span>
+                  <span className="font-medium text-slate-800 dark:text-slate-200">
+                    {selectedStoreDetails.storeAddress || selectedStoreDetails.businessAddress || 'Hafeez Centre / Main Market, Lahore, Pakistan'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Restriction Note if any */}
+            {selectedStoreDetails.restrictionReason && (
+              <div className="p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 rounded-2xl text-xs space-y-1">
+                <span className="font-black text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4" />
+                  <span>Restriction Notice on File:</span>
+                </span>
+                <p className="text-amber-700 dark:text-amber-400">
+                  {selectedStoreDetails.restrictionReason}
+                </p>
+                {selectedStoreDetails.restrictedUntil && (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-500 font-bold pt-1">
+                    Expires on: {new Date(selectedStoreDetails.restrictedUntil).toLocaleString()}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Action Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  const store = selectedStoreDetails;
+                  setSelectedStoreDetails(null);
+                  handleOpenStoreAuditLogs(store);
+                }}
+                className="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all"
+              >
+                <History className="w-3.5 h-3.5" />
+                <span>View Full Audit Logs</span>
+              </button>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const store = selectedStoreDetails;
+                    setSelectedStoreDetails(null);
+                    handleOpenStoreAction(store, 'temp_restrict');
+                  }}
+                  className="bg-amber-500/10 hover:bg-amber-500 text-amber-500 hover:text-slate-950 px-3.5 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center gap-1"
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>Restrict</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const store = selectedStoreDetails;
+                    setSelectedStoreDetails(null);
+                    handleOpenStoreAction(store, 'delete');
+                  }}
+                  className="bg-red-500/10 hover:bg-red-600 text-red-500 hover:text-white px-3.5 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center gap-1"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: STORE AUDIT LOGS VIEWER */}
+      {storeAuditLogsModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-500 flex items-center justify-center">
+                  <History className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-slate-900 dark:text-white">
+                    Store Governance & Audit Logs
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Complete immutable log of all restriction, restore, and administrative lifecycle events.
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setStoreAuditLogsModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {loadingStoreAuditLogs ? (
+              <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-400">
+                <Loader2 className="w-8 h-8 animate-spin text-amber-500" />
+                <span className="font-bold text-xs">Loading store governance records...</span>
+              </div>
+            ) : storeAuditLogsList.length === 0 ? (
+              <div className="py-12 text-center text-slate-400 space-y-2">
+                <ShieldCheck className="w-10 h-10 text-emerald-500 mx-auto" />
+                <p className="font-bold text-xs">No administrative actions or restrictions recorded yet.</p>
+                <p className="text-[11px]">All vendor lifecycle actions will appear here with administrative timestamps.</p>
+              </div>
+            ) : (
+              <div className="space-y-3 max-h-[55vh] overflow-y-auto pr-1">
+                {storeAuditLogsList.map((log: any, lIdx: number) => (
+                  <div
+                    key={log.id || lIdx}
+                    className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                          log.action?.includes('delete')
+                            ? 'bg-red-500/10 text-red-500 border border-red-500/20'
+                            : log.action?.includes('restore')
+                            ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
+                            : 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
+                        }`}>
+                          {log.action?.replace(/_/g, ' ') || 'ACTION'}
+                        </span>
+                        <span className="font-black text-slate-900 dark:text-white">
+                          Store: {log.storeName || log.storeId}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-slate-400 font-mono">
+                        {log.createdAt ? new Date(log.createdAt).toLocaleString() : 'Recent'}
+                      </span>
+                    </div>
+
+                    {log.reason && (
+                      <p className="text-slate-700 dark:text-slate-300 font-medium">
+                        <strong>Reason / Note:</strong> {log.reason}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 border-t border-slate-200 dark:border-slate-700/60 pt-2">
+                      <span>
+                        Performed By: <strong className="text-slate-700 dark:text-slate-300">{log.performedByName || log.performedByEmail || 'Super Admin'}</strong>
+                      </span>
+                      {log.previousStatus && log.newStatus && (
+                        <span>
+                          Status: <code className="text-slate-400">{log.previousStatus}</code> → <code className="text-amber-500 font-bold">{log.newStatus}</code>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setStoreAuditLogsModalOpen(false)}
+                className="w-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs py-3 rounded-xl transition-colors"
+              >
+                Close Audit Logs
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CONFIRM DELETE MODAL */}
+      {deleteConfirmModal.isOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl border border-slate-200 dark:border-slate-800">
             <div className="flex items-center gap-3">

@@ -821,8 +821,196 @@ export async function deletePasswordReset(email: string): Promise<void> {
   }
 }
 
+export function hashVerificationCode(code: string, email: string): string {
+  return crypto.createHmac('sha256', AUTH_SECRET).update(`${code.trim()}:${email.trim().toLowerCase()}`).digest('hex');
+}
+
 export function hashPasswordResetToken(tokenOrCode: string, email: string): string {
   return crypto.createHmac('sha256', AUTH_SECRET).update(`${tokenOrCode.trim()}:${email.trim().toLowerCase()}`).digest('hex');
+}
+
+export function generateVerificationEmailHtml(name: string, code: string, regNumber: string, email: string) {
+  return `
+  <!DOCTYPE html>
+  <html>
+  <head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Verify Your Zentor Account</title>
+  </head>
+  <body style="margin:0; padding:20px; background-color:#0b0f17; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#e2e8f0;">
+    <div style="max-width:580px; margin:0 auto; background:#131b2e; border-radius:24px; overflow:hidden; border:1px solid #1e293b; box-shadow:0 20px 50px rgba(0,0,0,0.6);">
+      
+      <!-- Top Banner Header -->
+      <div style="background: linear-gradient(135deg, #090d16 0%, #1e1b4b 50%, #b45309 100%); padding: 34px 28px; color: #ffffff; text-align: center; border-bottom: 2px solid #f59e0b;">
+        <div style="font-size: 28px; font-weight: 900; color: #f59e0b; letter-spacing: -0.5px; margin-bottom: 6px;">
+          ZENTOR <span style="color:#ffffff; font-weight:300;">MARKETPLACE</span>
+        </div>
+        <div style="display: inline-block; background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(245, 158, 11, 0.5); color: #fbbf24; font-size: 11px; font-weight: 900; text-transform: uppercase; padding: 4px 14px; border-radius: 999px; letter-spacing: 0.5px; margin-top: 4px;">
+          🔐 ACCOUNT SECURITY & OTP VERIFICATION
+        </div>
+        <h1 style="margin: 14px 0 0 0; font-size: 22px; font-weight: 900; color: #ffffff;">
+          Verify Your Email Address
+        </h1>
+        <p style="margin: 6px 0 0 0; font-size: 13px; color: #cbd5e1;">
+          Assalam-o-Alaikum <strong>${name || 'Valued User'}</strong>, please enter this code to activate your account.
+        </p>
+      </div>
+
+      <div style="padding: 30px 26px;">
+        
+        <!-- Registration Badge -->
+        <div style="background: #0b1120; border-radius: 12px; border: 1px solid #1e293b; padding: 12px 16px; margin-bottom: 22px; text-align: center;">
+          <div style="font-size: 11px; color: #94a3b8; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">
+            Official Registration Number
+          </div>
+          <div style="font-size: 16px; font-weight: 900; font-family: monospace; color: #fbbf24; margin-top: 3px;">
+            ${regNumber || 'ZNT-2026-REGISTERED'}
+          </div>
+        </div>
+
+        <!-- Big OTP Code Callout Card -->
+        <div style="background: #0b1120; border-radius: 18px; border: 2px solid #f59e0b; padding: 24px; text-align: center; margin-bottom: 24px; box-shadow: 0 8px 30px rgba(245, 158, 11, 0.15);">
+          <div style="font-size: 12px; font-weight: 800; color: #fbbf24; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px;">
+            Your 6-Digit Email Verification Code
+          </div>
+          
+          <div style="font-size: 38px; font-weight: 900; font-family: monospace; letter-spacing: 12px; color: #ffffff; background: #090d16; padding: 14px 22px; border-radius: 14px; border: 2px dashed #f59e0b; display: inline-block; margin: 4px 0 12px 0;">
+            ${code}
+          </div>
+
+          <div style="font-size: 12px; font-weight: 800; color: #fbbf24; margin-top: 6px;">
+            ⏱️ Valid for 10 Minutes Only
+          </div>
+          <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">
+            Enter this code on the verification screen to activate your account.
+          </div>
+        </div>
+
+        <!-- Security Warning Box -->
+        <div style="background: #0b1120; border-radius: 12px; border: 1px solid #1e293b; padding: 14px 16px; font-size: 12px; color: #94a3b8; line-height: 1.5;">
+          🛡️ <strong>Security Tip:</strong> Zentor staff will never ask you for your password or verification code. If you did not request this registration, please ignore this email.
+        </div>
+
+        <div style="margin-top: 26px; padding-top: 20px; border-top: 1px solid #1e293b; font-size: 11px; color: #64748b; text-align: center;">
+          Sent to <strong>${email}</strong> • Zentor Multi-Vendor Mega Marketplace (PK)
+        </div>
+      </div>
+    </div>
+  </body>
+  </html>
+  `;
+}
+
+export function generateWelcomeCustomerEmailHtml(name: string, email: string, regNumber: string, marketplaceUrl: string = 'https://zentor.pk') {
+  return `
+  <!DOCTYPE html>
+  <html>
+  <head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Welcome to Zentor - Pakistan's Premier Mega Marketplace</title>
+  </head>
+  <body style="margin:0; padding:20px; background-color:#0b0f17; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#e2e8f0;">
+    <div style="max-width:600px; margin:0 auto; background:#131b2e; border-radius:24px; overflow:hidden; border:1px solid #1e293b; box-shadow:0 20px 50px rgba(0,0,0,0.6);">
+      
+      <!-- Top Brand Header Banner -->
+      <div style="background: linear-gradient(135deg, #090d16 0%, #1e1b4b 50%, #b45309 100%); padding: 36px 30px; text-align: center; border-bottom: 2px solid #f59e0b;">
+        <div style="font-size: 30px; font-weight: 900; letter-spacing: -0.5px; color: #f59e0b; margin-bottom: 6px;">
+          ZENTOR <span style="color:#ffffff; font-weight:300;">MARKETPLACE</span>
+        </div>
+        <div style="display: inline-block; background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(245, 158, 11, 0.5); color: #fbbf24; font-size: 11px; font-weight: 900; text-transform: uppercase; padding: 4px 14px; border-radius: 999px; letter-spacing: 0.5px; margin-top: 4px;">
+          🎉 WELCOME TO PAKISTAN'S PREMIER SHOPPING DESTINATION
+        </div>
+        <h1 style="margin: 16px 0 0 0; font-size: 24px; font-weight: 900; color: #ffffff;">
+          Your Account is Live & Ready!
+        </h1>
+        <p style="margin: 8px 0 0 0; font-size: 14px; color: #cbd5e1;">
+          Assalam-o-Alaikum <strong>${name || 'Valued Customer'}</strong>, we are thrilled to welcome you to the Zentor family!
+        </p>
+      </div>
+
+      <div style="padding: 32px 28px;">
+        
+        <!-- Registration ID Badge -->
+        <div style="background: #0b1120; border-radius: 16px; border: 1px solid #1e293b; padding: 18px 20px; margin-bottom: 26px; text-align: center;">
+          <div style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px;">
+            Official Customer Registration ID
+          </div>
+          <div style="font-size: 18px; font-weight: 900; font-family: monospace; color: #fbbf24; margin-top: 4px;">
+            ${regNumber || 'ZNT-2026-CUSTOMER'}
+          </div>
+          <div style="font-size: 12px; color: #64748b; margin-top: 4px;">
+            Linked to: <strong style="color: #cbd5e1;">${email}</strong>
+          </div>
+        </div>
+
+        <p style="font-size: 14px; color: #cbd5e1; line-height: 1.7; margin: 0 0 24px 0;">
+          At Zentor, you get direct access to hundreds of verified stores across Pakistan offering premium laptops, electronics, fashion, smart gadgets, home goods, and more — all backed by our customer-first protections.
+        </p>
+
+        <!-- 4 Key Customer Protections / Perks Grid -->
+        <div style="margin-bottom: 28px;">
+          <div style="background: #0b1120; border: 1px solid #1e293b; border-left: 4px solid #f59e0b; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px;">
+            <div style="font-weight: 800; font-size: 13px; color: #ffffff; margin-bottom: 2px;">
+              🛡️ 7-Day Checking Warranty
+            </div>
+            <div style="font-size: 12px; color: #94a3b8; line-height: 1.5;">
+              Every laptop, device, and parcel is protected with our hassle-free checking warranty and doorstep return support.
+            </div>
+          </div>
+
+          <div style="background: #0b1120; border: 1px solid #1e293b; border-left: 4px solid #10b981; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px;">
+            <div style="font-weight: 800; font-size: 13px; color: #ffffff; margin-bottom: 2px;">
+              🚚 Nationwide Cash on Delivery (COD)
+            </div>
+            <div style="font-size: 12px; color: #94a3b8; line-height: 1.5;">
+              Pay securely at your doorstep via TCS, Leopards, Trax, or M&P Express anywhere in Pakistan.
+            </div>
+          </div>
+
+          <div style="background: #0b1120; border: 1px solid #1e293b; border-left: 4px solid #38bdf8; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px;">
+            <div style="font-weight: 800; font-size: 13px; color: #ffffff; margin-bottom: 2px;">
+              🏬 Verified Multi-Vendor Storefronts
+            </div>
+            <div style="font-size: 12px; color: #94a3b8; line-height: 1.5;">
+              Buy directly from verified merchants with authentic stock, item specifications, and direct seller chat.
+            </div>
+          </div>
+
+          <div style="background: #0b1120; border: 1px solid #1e293b; border-left: 4px solid #a855f7; border-radius: 12px; padding: 14px 16px;">
+            <div style="font-weight: 800; font-size: 13px; color: #ffffff; margin-bottom: 2px;">
+              💬 Instant WhatsApp & Phone Support
+            </div>
+            <div style="font-size: 12px; color: #94a3b8; line-height: 1.5;">
+              Need help choosing a device or tracking an order? Our Lahore customer care desk is available at <strong>0331-9060667</strong>.
+            </div>
+          </div>
+        </div>
+
+        <!-- Big CTA Button -->
+        <div style="text-align: center; margin: 32px 0 24px 0;">
+          <a href="${marketplaceUrl}" target="_blank" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #090d16; font-size: 15px; font-weight: 900; text-decoration: none; padding: 16px 36px; border-radius: 14px; display: inline-block; box-shadow: 0 6px 22px rgba(245, 158, 11, 0.4); text-transform: uppercase; letter-spacing: 0.5px;">
+            🛍️ Start Shopping on Zentor
+          </a>
+        </div>
+
+        <div style="text-align: center; font-size: 12px; color: #64748b;">
+          Marketplace Portal: <a href="${marketplaceUrl}" style="color: #fbbf24; text-decoration: underline;">${marketplaceUrl}</a>
+        </div>
+
+      </div>
+
+      <!-- Footer -->
+      <div style="background: #090d16; border-top: 1px solid #1e293b; padding: 20px 28px; text-align: center; font-size: 11px; color: #64748b; line-height: 1.6;">
+        <p style="margin: 0 0 6px 0; font-weight: 700; color: #94a3b8;">Zentor Multi-Vendor Mega Marketplace (Pakistan)</p>
+        <p style="margin: 0;">Lahore, Pakistan • WhatsApp: +92 331 9060667 • Email: support@zentor.pk</p>
+      </div>
+
+    </div>
+  </body>
+  </html>
+  `;
 }
 
 export function generatePasswordResetEmailHtml(name: string, code: string, directResetLink: string, email: string) {
@@ -834,60 +1022,60 @@ export function generatePasswordResetEmailHtml(name: string, code: string, direc
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>Reset Your Zentor Password</title>
   </head>
-  <body style="margin:0; padding:20px; background-color:#f1f5f9; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#1e293b;">
-    <div style="max-width:560px; margin:0 auto; background:#ffffff; border-radius:20px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,0.08); border:1px solid #e2e8f0;">
+  <body style="margin:0; padding:20px; background-color:#0b0f17; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#e2e8f0;">
+    <div style="max-width:580px; margin:0 auto; background:#131b2e; border-radius:24px; overflow:hidden; border:1px solid #1e293b; box-shadow:0 20px 50px rgba(0,0,0,0.6);">
       
       <!-- Top Banner Header -->
-      <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #b45309 100%); padding: 32px 28px; color: #ffffff; text-align: center;">
-        <div style="font-size: 26px; font-weight: 900; color: #f59e0b; letter-spacing: -0.5px; margin-bottom: 6px;">
-          ZENTOR
+      <div style="background: linear-gradient(135deg, #090d16 0%, #1e1b4b 50%, #b45309 100%); padding: 34px 28px; color: #ffffff; text-align: center; border-bottom: 2px solid #f59e0b;">
+        <div style="font-size: 28px; font-weight: 900; color: #f59e0b; letter-spacing: -0.5px; margin-bottom: 6px;">
+          ZENTOR <span style="color:#ffffff; font-weight:300;">MARKETPLACE</span>
         </div>
-        <span style="background: #fef3c7; color: #92400e; font-size: 11px; font-weight: 900; text-transform: uppercase; padding: 4px 14px; border-radius: 999px; letter-spacing: 0.5px; display: inline-block;">
+        <div style="display: inline-block; background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(245, 158, 11, 0.5); color: #fbbf24; font-size: 11px; font-weight: 900; text-transform: uppercase; padding: 4px 14px; border-radius: 999px; letter-spacing: 0.5px; margin-top: 4px;">
           🔑 PASSWORD RECOVERY
-        </span>
-        <h1 style="margin: 12px 0 0 0; font-size: 20px; font-weight: 900; color: #ffffff;">
+        </div>
+        <h1 style="margin: 14px 0 0 0; font-size: 22px; font-weight: 900; color: #ffffff;">
           Password Reset Request
         </h1>
         <p style="margin: 6px 0 0 0; font-size: 13px; color: #cbd5e1;">
-          Assalam-o-Alaikum ${name || 'Valued User'}, we received a request to reset your password.
+          Assalam-o-Alaikum <strong>${name || 'Valued User'}</strong>, we received a request to reset your password.
         </p>
       </div>
 
-      <div style="padding: 32px 28px;">
+      <div style="padding: 30px 26px;">
         
         <!-- Big OTP Code Callout Card -->
-        <div style="background: #fffbeb; border-radius: 16px; border: 2px solid #fde68a; padding: 24px; text-align: center; margin-bottom: 24px;">
-          <div style="font-size: 12px; font-weight: 800; color: #92400e; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">
+        <div style="background: #0b1120; border-radius: 18px; border: 2px solid #f59e0b; padding: 24px; text-align: center; margin-bottom: 24px;">
+          <div style="font-size: 12px; font-weight: 800; color: #fbbf24; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">
             Your 6-Digit Password Reset Code
           </div>
           
-          <div style="font-size: 36px; font-weight: 900; font-family: monospace; letter-spacing: 10px; color: #b45309; background: #ffffff; padding: 14px 20px; border-radius: 12px; border: 2px dashed #f59e0b; display: inline-block; margin: 6px 0 12px 0;">
+          <div style="font-size: 38px; font-weight: 900; font-family: monospace; letter-spacing: 12px; color: #ffffff; background: #090d16; padding: 14px 22px; border-radius: 14px; border: 2px dashed #f59e0b; display: inline-block; margin: 6px 0 12px 0;">
             ${code}
           </div>
 
-          <div style="font-size: 12px; font-weight: 700; color: #92400e; margin-top: 6px;">
+          <div style="font-size: 12px; font-weight: 800; color: #fbbf24; margin-top: 6px;">
             ⏱️ Valid for 15 Minutes Only
           </div>
-          <div style="font-size: 11px; color: #78350f; margin-top: 4px;">
-            Enter this code on the Password Reset screen to set your new credentials.
+          <div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">
+            Enter this code on the Password Reset screen to set your new password.
           </div>
         </div>
 
         ${directResetLink ? `
         <!-- Direct 1-Click Link Button -->
         <div style="text-align: center; margin-bottom: 24px;">
-          <a href="${directResetLink}" style="background: #f59e0b; color: #0f172a; text-decoration: none; font-weight: 900; font-size: 14px; padding: 14px 28px; border-radius: 12px; display: inline-block; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);">
-            👉 Click Here to Reset Password Directly
+          <a href="${directResetLink}" target="_blank" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #090d16; text-decoration: none; font-weight: 900; font-size: 14px; padding: 15px 32px; border-radius: 12px; display: inline-block; box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35); text-transform: uppercase; letter-spacing: 0.5px;">
+            👉 Reset Password Directly
           </a>
         </div>
         ` : ''}
 
         <!-- Security Notice -->
-        <div style="background: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0; padding: 14px 16px; font-size: 12px; color: #475569; line-height: 1.5;">
+        <div style="background: #0b1120; border-radius: 12px; border: 1px solid #1e293b; padding: 14px 16px; font-size: 12px; color: #94a3b8; line-height: 1.5;">
           🛡️ <strong>Security Notice:</strong> If you did not request this password reset, your account is still secure — no changes have been made. You can safely ignore this email.
         </div>
 
-        <div style="margin-top: 28px; padding-top: 20px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8; text-align: center;">
+        <div style="margin-top: 26px; padding-top: 20px; border-top: 1px solid #1e293b; font-size: 11px; color: #64748b; text-align: center;">
           Sent to <strong>${email}</strong> • Zentor Multi-Vendor Mega Marketplace (PK)
         </div>
       </div>
@@ -906,24 +1094,24 @@ export function generatePasswordChangedEmailHtml(name: string, email: string) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>Password Successfully Changed - Zentor</title>
   </head>
-  <body style="margin:0; padding:20px; background-color:#f1f5f9; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#1e293b;">
-    <div style="max-width:560px; margin:0 auto; background:#ffffff; border-radius:20px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,0.08); border:1px solid #e2e8f0;">
-      <div style="background: #0f172a; padding: 28px; color: #ffffff; text-align: center;">
-        <div style="font-size: 24px; font-weight: 900; color: #f59e0b; margin-bottom: 4px;">ZENTOR</div>
-        <span style="background: #ecfdf5; color: #047857; font-size: 11px; font-weight: 900; text-transform: uppercase; padding: 4px 12px; border-radius: 999px;">
-          ✅ SECURITY CONFIRMATION
-        </span>
-        <h1 style="margin: 12px 0 0 0; font-size: 18px; font-weight: 900; color: #ffffff;">
+  <body style="margin:0; padding:20px; background-color:#0b0f17; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#e2e8f0;">
+    <div style="max-width:580px; margin:0 auto; background:#131b2e; border-radius:24px; overflow:hidden; border:1px solid #1e293b; box-shadow:0 20px 50px rgba(0,0,0,0.6);">
+      <div style="background: linear-gradient(135deg, #090d16 0%, #064e3b 100%); padding: 32px 28px; color: #ffffff; text-align: center; border-bottom: 2px solid #10b981;">
+        <div style="font-size: 26px; font-weight: 900; color: #f59e0b; margin-bottom: 6px;">ZENTOR MARKETPLACE</div>
+        <div style="display: inline-block; background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(16, 185, 129, 0.5); color: #34d399; font-size: 11px; font-weight: 900; text-transform: uppercase; padding: 4px 14px; border-radius: 999px;">
+          ✅ PASSWORD UPDATED
+        </div>
+        <h1 style="margin: 14px 0 0 0; font-size: 20px; font-weight: 900; color: #ffffff;">
           Your Password Has Been Changed
         </h1>
       </div>
-      <div style="padding: 28px;">
-        <p style="font-size: 13px; color: #334155; line-height: 1.6;">
+      <div style="padding: 28px 26px;">
+        <p style="font-size: 14px; color: #cbd5e1; line-height: 1.6; margin-bottom: 20px;">
           Assalam-o-Alaikum <strong>${name || 'Valued User'}</strong>,<br/><br/>
           This email confirms that the password for your Zentor Marketplace account (<strong>${email}</strong>) was successfully updated on <strong>${new Date().toLocaleString()}</strong>.
         </p>
-        <div style="background: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0; padding: 14px 16px; font-size: 12px; color: #475569; margin-top: 20px;">
-          ⚠️ <strong>Did not make this change?</strong> If you did not update your password, please contact our support team immediately or reset your password immediately.
+        <div style="background: #0b1120; border-radius: 12px; border: 1px solid #1e293b; border-left: 4px solid #f59e0b; padding: 14px 16px; font-size: 12px; color: #94a3b8;">
+          ⚠️ <strong>Did not make this change?</strong> If you did not update your password, please contact our helpline immediately at <strong>+92 331 9060667</strong>.
         </div>
       </div>
     </div>
@@ -942,6 +1130,7 @@ export function generateAutoPassword(): string {
 }
 
 export function generateGoogleWelcomeCredentialsEmailHtml(name: string, email: string, autoGeneratedPassword: string, changePasswordUrl?: string) {
+  const url = changePasswordUrl || 'https://zentor.pk/account';
   return `
   <!DOCTYPE html>
   <html>
@@ -950,65 +1139,63 @@ export function generateGoogleWelcomeCredentialsEmailHtml(name: string, email: s
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>Welcome to Zentor - Your Login Credentials</title>
   </head>
-  <body style="margin:0; padding:20px; background-color:#f1f5f9; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#1e293b;">
-    <div style="max-width:560px; margin:0 auto; background:#ffffff; border-radius:20px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,0.08); border:1px solid #e2e8f0;">
+  <body style="margin:0; padding:20px; background-color:#0b0f17; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#e2e8f0;">
+    <div style="max-width:580px; margin:0 auto; background:#131b2e; border-radius:24px; overflow:hidden; border:1px solid #1e293b; box-shadow:0 20px 50px rgba(0,0,0,0.6);">
       
       <!-- Top Banner Header -->
-      <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #d97706 100%); padding: 32px 28px; color: #ffffff; text-align: center;">
+      <div style="background: linear-gradient(135deg, #090d16 0%, #1e1b4b 50%, #b45309 100%); padding: 34px 28px; color: #ffffff; text-align: center; border-bottom: 2px solid #f59e0b;">
         <div style="font-size: 28px; font-weight: 900; color: #f59e0b; letter-spacing: -0.5px; margin-bottom: 6px;">
-          ZENTOR
+          ZENTOR <span style="color:#ffffff; font-weight:300;">MARKETPLACE</span>
         </div>
-        <span style="background: #fef3c7; color: #92400e; font-size: 11px; font-weight: 900; text-transform: uppercase; padding: 4px 14px; border-radius: 999px; letter-spacing: 0.5px; display: inline-block;">
-          🔐 GOOGLE SIGN-IN CREDENTIALS
-        </span>
-        <h1 style="margin: 12px 0 0 0; font-size: 20px; font-weight: 900; color: #ffffff;">
+        <div style="display: inline-block; background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(245, 158, 11, 0.5); color: #fbbf24; font-size: 11px; font-weight: 900; text-transform: uppercase; padding: 4px 14px; border-radius: 999px; letter-spacing: 0.5px; margin-top: 4px;">
+          🔐 GOOGLE SIGN-IN & LOGIN CREDENTIALS
+        </div>
+        <h1 style="margin: 14px 0 0 0; font-size: 22px; font-weight: 900; color: #ffffff;">
           Welcome to Zentor Marketplace!
         </h1>
         <p style="margin: 6px 0 0 0; font-size: 13px; color: #cbd5e1;">
-          Assalam-o-Alaikum ${name || 'Valued User'}, your account has been registered via Google.
+          Assalam-o-Alaikum <strong>${name || 'Valued User'}</strong>, your account has been registered via Google.
         </p>
       </div>
 
-      <div style="padding: 32px 28px;">
+      <div style="padding: 30px 26px;">
         
-        <p style="font-size: 13px; color: #334155; line-height: 1.6; margin-bottom: 20px;">
-          For your convenience, we have generated manual sign-in credentials so you can log in using either <strong>Continue with Google</strong> or directly with <strong>Email & Password</strong> at any time.
+        <p style="font-size: 13px; color: #cbd5e1; line-height: 1.6; margin-bottom: 22px;">
+          For your convenience and backup access, we have provisioned direct sign-in credentials. You can log in anytime using either <strong>Continue with Google</strong> or directly with <strong>Email & Password</strong>.
         </p>
 
         <!-- Credentials Card -->
-        <div style="background: #f8fafc; border-radius: 16px; border: 2px solid #e2e8f0; padding: 22px; margin-bottom: 24px;">
-          <div style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">
-            Your Login Credentials
+        <div style="background: #0b1120; border-radius: 16px; border: 2px solid #334155; padding: 22px; margin-bottom: 22px;">
+          <div style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 14px;">
+            🔑 Your Account Credentials
           </div>
           
-          <div style="margin-bottom: 12px;">
-            <span style="font-size: 12px; color: #64748b; font-weight: bold; display: block;">Registered Email:</span>
-            <span style="font-size: 14px; color: #0f172a; font-weight: 800; font-family: monospace;">${email}</span>
+          <div style="margin-bottom: 14px;">
+            <span style="font-size: 12px; color: #94a3b8; font-weight: bold; display: block; margin-bottom: 2px;">Registered Email:</span>
+            <span style="font-size: 15px; color: #ffffff; font-weight: 800; font-family: monospace;">${email}</span>
           </div>
 
           <div>
-            <span style="font-size: 12px; color: #64748b; font-weight: bold; display: block;">Auto-Generated Initial Password:</span>
-            <div style="background: #ffffff; border: 2px dashed #f59e0b; padding: 10px 16px; border-radius: 10px; display: inline-block; margin-top: 4px;">
-              <span style="font-size: 18px; color: #b45309; font-weight: 900; font-family: monospace; letter-spacing: 1px;">${autoGeneratedPassword}</span>
+            <span style="font-size: 12px; color: #94a3b8; font-weight: bold; display: block; margin-bottom: 4px;">Initial Generated Password:</span>
+            <div style="background: #090d16; border: 2px dashed #f59e0b; padding: 12px 18px; border-radius: 12px; display: inline-block;">
+              <span style="font-size: 20px; color: #fbbf24; font-weight: 900; font-family: monospace; letter-spacing: 1.5px;">${autoGeneratedPassword}</span>
             </div>
           </div>
         </div>
 
-        <!-- Action Notice: User must change password -->
-        <div style="background: #fffbeb; border-radius: 14px; border: 1px solid #fde68a; padding: 16px; font-size: 12px; color: #92400e; line-height: 1.6; margin-bottom: 24px;">
-          ⚠️ <strong>Action Required:</strong> For optimal security, we require you to change this initial auto-generated password to your own permanent password in your <strong>Account Settings &rarr; Security</strong> tab upon login.
+        <!-- Action Notice -->
+        <div style="background: rgba(245, 158, 11, 0.1); border-radius: 14px; border: 1px solid rgba(245, 158, 11, 0.3); padding: 16px; font-size: 12px; color: #fbbf24; line-height: 1.6; margin-bottom: 24px;">
+          🛡️ <strong>Recommended Next Step:</strong> You can keep using Google Sign-In with 1-click, or update this temporary password to your own permanent password inside your <strong>Account Settings &rarr; Security</strong> tab.
         </div>
 
-        ${changePasswordUrl ? `
         <!-- Direct Button -->
         <div style="text-align: center; margin-bottom: 24px;">
-          <a href="${changePasswordUrl}" style="background: #f59e0b; color: #0f172a; text-decoration: none; font-weight: 900; font-size: 14px; padding: 14px 28px; border-radius: 12px; display: inline-block; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);">
-            👉 Change Your Password Now
+          <a href="${url}" target="_blank" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #090d16; text-decoration: none; font-weight: 900; font-size: 14px; padding: 15px 32px; border-radius: 12px; display: inline-block; box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35); text-transform: uppercase; letter-spacing: 0.5px;">
+            👉 Go to Your Zentor Account
           </a>
         </div>
-        ` : ''}
 
-        <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8; text-align: center;">
+        <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid #1e293b; font-size: 11px; color: #64748b; text-align: center;">
           Sent to <strong>${email}</strong> • Zentor Multi-Vendor Mega Marketplace (PK)
         </div>
       </div>
@@ -1306,83 +1493,6 @@ export function generateSellerApplicationRejectedEmailHtml(app: any, reason: str
 
         <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8; text-align: center;">
           Sent to <strong>${app.email}</strong> • Zentor Multi-Vendor Mega Marketplace (PK)
-        </div>
-      </div>
-    </div>
-  </body>
-  </html>
-  `;
-}
-
-export function hashVerificationCode(code: string, email: string): string {
-  return crypto.createHmac('sha256', AUTH_SECRET).update(`${code.trim()}:${email.trim().toLowerCase()}`).digest('hex');
-}
-
-export function generateVerificationEmailHtml(name: string, code: string, regNumber: string, email: string) {
-  return `
-  <!DOCTYPE html>
-  <html>
-  <head>
-    <meta charset="utf-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>Verify Your Zentor Account</title>
-  </head>
-  <body style="margin:0; padding:20px; background-color:#f1f5f9; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#1e293b;">
-    <div style="max-width:560px; margin:0 auto; background:#ffffff; border-radius:20px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,0.08); border:1px solid #e2e8f0;">
-      
-      <!-- Top Banner Header -->
-      <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%); padding: 32px 28px; color: #ffffff; text-align: center;">
-        <div style="font-size: 26px; font-weight: 900; color: #f59e0b; letter-spacing: -0.5px; margin-bottom: 6px;">
-          ZENTOR
-        </div>
-        <span style="background: #fef3c7; color: #92400e; font-size: 11px; font-weight: 900; text-transform: uppercase; padding: 4px 14px; border-radius: 999px; letter-spacing: 0.5px; display: inline-block;">
-          🔐 ACCOUNT SECURITY & VERIFICATION
-        </span>
-        <h1 style="margin: 12px 0 0 0; font-size: 20px; font-weight: 900; color: #ffffff;">
-          Verify Your Email Address
-        </h1>
-        <p style="margin: 6px 0 0 0; font-size: 13px; color: #cbd5e1;">
-          Assalam-o-Alaikum ${name || 'Valued User'}, please verify your account to activate access.
-        </p>
-      </div>
-
-      <div style="padding: 32px 28px;">
-        
-        <!-- Registration Badge -->
-        <div style="background: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0; padding: 12px 16px; margin-bottom: 24px; text-align: center;">
-          <div style="font-size: 11px; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
-            Official Registration Number
-          </div>
-          <div style="font-size: 16px; font-weight: 900; font-family: monospace; color: #0f172a; margin-top: 2px;">
-            ${regNumber || 'ZNT-2026-REGISTERED'}
-          </div>
-        </div>
-
-        <!-- Big OTP Code Callout Card -->
-        <div style="background: #fffbeb; border-radius: 16px; border: 2px solid #fde68a; padding: 24px; text-align: center; margin-bottom: 24px;">
-          <div style="font-size: 12px; font-weight: 800; color: #92400e; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">
-            Your 6-Digit Verification Code (OTP)
-          </div>
-          
-          <div style="font-size: 36px; font-weight: 900; font-family: monospace; letter-spacing: 10px; color: #b45309; background: #ffffff; padding: 14px 20px; border-radius: 12px; border: 2px dashed #f59e0b; display: inline-block; margin: 6px 0 12px 0;">
-            ${code}
-          </div>
-
-          <div style="font-size: 12px; font-weight: 700; color: #92400e; margin-top: 6px;">
-            ⏱️ Valid for 10 Minutes Only
-          </div>
-          <div style="font-size: 11px; color: #78350f; margin-top: 4px;">
-            Enter this code in the verification screen to activate your account.
-          </div>
-        </div>
-
-        <!-- Security Warning Box -->
-        <div style="background: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0; padding: 14px 16px; font-size: 12px; color: #475569; line-height: 1.5;">
-          🛡️ <strong>Security Tip:</strong> Zentor staff will never ask you for your verification code. If you did not request this registration, please ignore this email.
-        </div>
-
-        <div style="margin-top: 28px; padding-top: 20px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8; text-align: center;">
-          Sent to <strong>${email}</strong> • Zentor Multi-Vendor Mega Marketplace (PK)
         </div>
       </div>
     </div>
@@ -2566,6 +2676,68 @@ export function recordEmailEventOnOrder(order: any, eventRecord: any) {
   }
 }
 
+export function generateStandardBrandedEmailHtml(subject: string, body: string, recipientEmail?: string, type?: string): string {
+  const formattedBody = body
+    .replace(/\n\n/g, '</p><p style="margin: 0 0 16px 0; line-height: 1.6; color: #cbd5e1; font-size: 14px;">')
+    .replace(/\n/g, '<br/>');
+
+  return `
+  <!DOCTYPE html>
+  <html>
+  <head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>${subject}</title>
+  </head>
+  <body style="margin:0; padding:20px; background-color:#0b0f17; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#e2e8f0;">
+    <div style="max-width:580px; margin:0 auto; background:#131b2e; border-radius:22px; overflow:hidden; border:1px solid #1e293b; box-shadow:0 16px 40px rgba(0,0,0,0.5);">
+      
+      <!-- Brand Header -->
+      <div style="background: linear-gradient(135deg, #090d16 0%, #1e1b4b 50%, #b45309 100%); padding: 30px 24px; text-align: center; border-bottom: 2px solid #f59e0b;">
+        <div style="font-size: 26px; font-weight: 900; color: #f59e0b; letter-spacing: -0.5px; margin-bottom: 4px;">
+          ZENTOR <span style="color:#ffffff; font-weight:300;">MARKETPLACE</span>
+        </div>
+        ${type ? `
+        <div style="display: inline-block; background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(245, 158, 11, 0.4); color: #fbbf24; font-size: 10px; font-weight: 900; text-transform: uppercase; padding: 3px 12px; border-radius: 999px; letter-spacing: 0.5px;">
+          ${type}
+        </div>
+        ` : ''}
+        <h1 style="margin: 12px 0 0 0; font-size: 20px; font-weight: 900; color: #ffffff; line-height: 1.3;">
+          ${subject}
+        </h1>
+      </div>
+
+      <!-- Content Area -->
+      <div style="padding: 28px 24px;">
+        <div style="background: #0b1120; border-radius: 16px; border: 1px solid #1e293b; border-left: 4px solid #f59e0b; padding: 20px 22px; margin-bottom: 24px;">
+          <p style="margin: 0 0 16px 0; line-height: 1.6; color: #cbd5e1; font-size: 14px;">
+            ${formattedBody}
+          </p>
+        </div>
+
+        <div style="background: #0b1120; border-radius: 12px; border: 1px solid #1e293b; padding: 14px 18px; font-size: 12px; color: #94a3b8; line-height: 1.5;">
+          🛡️ <strong>Customer Support & Verification:</strong> Have any questions regarding this message? Call or WhatsApp our helpline at <strong style="color:#fbbf24;">+92 331 9060667</strong>.
+        </div>
+
+        ${recipientEmail ? `
+        <div style="margin-top: 24px; padding-top: 18px; border-top: 1px solid #1e293b; font-size: 11px; color: #64748b; text-align: center;">
+          Sent to <strong>${recipientEmail}</strong> • Official Communication from Zentor Marketplace Pakistan
+        </div>
+        ` : ''}
+      </div>
+
+      <!-- Footer -->
+      <div style="background: #090d16; border-top: 1px solid #1e293b; padding: 16px 24px; text-align: center; font-size: 11px; color: #64748b;">
+        <p style="margin: 0 0 4px 0; font-weight: 700; color: #94a3b8;">Zentor Multi-Vendor Mega Marketplace</p>
+        <p style="margin: 0;">Lahore, Pakistan • Nationwide Express COD • 7-Day Checking Warranty</p>
+      </div>
+
+    </div>
+  </body>
+  </html>
+  `;
+}
+
 export async function logAndSendEmail(
   to: string,
   subject: string,
@@ -2595,6 +2767,8 @@ export async function logAndSendEmail(
 
   inFlightEmailLocks.add(finalKey);
 
+  const finalHtml = html || generateStandardBrandedEmailHtml(subject, body, to, type);
+
   const logId = 'log-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
   const logEntry: any = {
     id: logId,
@@ -2603,7 +2777,7 @@ export async function logAndSendEmail(
     to,
     subject,
     body,
-    html: html || body.replace(/\n/g, '<br/>'),
+    html: finalHtml,
     type,
     sentAt: new Date().toISOString(),
     status: 'Sent'
@@ -2627,16 +2801,7 @@ export async function logAndSendEmail(
           to,
           subject,
           text: body,
-          html: html || `<div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1e293b; padding: 20px;">
-            <h2 style="color: #d97706; margin-bottom: 16px;">${storeSettings.storeName || 'Zentor Marketplace'}</h2>
-            <div style="background-color: #f8fafc; border-left: 4px solid #d97706; padding: 16px; margin-bottom: 20px;">
-              <h3 style="margin-top: 0; color: #0f172a;">${subject}</h3>
-              <p style="white-space: pre-wrap; margin-bottom: 0;">${body}</p>
-            </div>
-            <p style="font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 12px;">
-              Hotline: ${storeSettings.contactPhone} | WhatsApp: ${storeSettings.whatsappNumber} | ${storeSettings.tagline}
-            </p>
-          </div>`
+          html: finalHtml
         });
         logEntry.status = 'Delivered (SMTP)';
         console.log(`[Email Sent via SMTP] To: ${to} | Subject: ${subject}`);
@@ -3056,6 +3221,28 @@ export function enrichProductWithStoreAndScore(prod: any): any {
     trendingScore
   };
 }
+
+// Image Upload API (Supports Base64 Data URLs and JSON payloads)
+app.post('/api/upload', (req, res) => {
+  try {
+    const { image, base64, dataUrl, filename = 'upload.jpg' } = req.body || {};
+    const imgData = image || base64 || dataUrl;
+
+    if (!imgData) {
+      return res.status(400).json({ success: false, message: 'No image data provided. Please provide a valid image base64 or file.' });
+    }
+
+    // Return the image data URL or persistent reference
+    res.json({
+      success: true,
+      url: imgData,
+      filename,
+      message: 'Image uploaded and processed successfully.'
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message || 'Image upload failed.' });
+  }
+});
 
 // Global Combined Marketplace Products API
 app.get('/api/products', (req, res) => {
@@ -4706,13 +4893,18 @@ app.post('/api/auth/verify-email', async (req, res) => {
     });
 
     // Send Welcome Confirmation Email
-    logEmail(
+    const welcomeHtml = generateWelcomeCustomerEmailHtml(
+      userDocData.name || 'Valued Customer',
       cleanEmail,
-      `🎉 Welcome to Zentor - Account Successfully Activated!`,
-      `Assalam-o-Alaikum ${userDocData.name},\n\nYour Zentor account (${cleanEmail}) has been successfully verified and activated!\n\nRegistration Number: ${userDocData.registrationNumber || 'ZNT-ACTIVE'}\n\nYou can now browse all products, place orders with Cash on Delivery, and track deliveries in real time.\n\nHappy Shopping!`,
-      undefined,
-      'AccountActivated'
+      userDocData.registrationNumber || 'ZNT-2026-CUSTOMER'
     );
+    logAndSendEmail(
+      cleanEmail,
+      `🎉 Welcome to Zentor Marketplace - Account Successfully Activated!`,
+      `Assalam-o-Alaikum ${userDocData.name},\n\nYour Zentor account (${cleanEmail}) has been successfully verified and activated!\n\nRegistration Number: ${userDocData.registrationNumber || 'ZNT-ACTIVE'}\n\nYou can now browse all products, place orders with Cash on Delivery, and track deliveries in real time.\n\nHappy Shopping!`,
+      welcomeHtml,
+      'AccountActivated'
+    ).catch(console.error);
 
     const { passwordHash: _ph, salt: _s, ...safeUser } = userDocData;
 
@@ -7046,56 +7238,83 @@ app.get('/api/seller/my-store', requireSellerAuth, (req, res) => {
 });
 
 // 12. Seller: Update My Store Profile
-app.put('/api/seller/my-store', requireSellerAuth, async (req, res) => {
-  try {
+app.all(['/api/seller/my-store'], requireSellerAuth, async (req, res) => {
+  if (req.method === 'GET') {
     const sellerUser = (req as any).sellerUser;
-    const updateData = req.body || {};
+    if (sellerUser.isAdmin) {
+      ensureAdminStoreExists();
+      const adminStore = sellerStores.find(s => s.id === sellerUser.storeId || s.id === ADMIN_STORE_ID) || defaultAdminStore;
+      return res.json({ success: true, store: adminStore, isAdmin: true });
+    }
 
-    let store = sellerStores.find(s => 
-      s.id === (updateData.id || updateData.storeId || sellerUser.storeId) || 
-      s.sellerId === sellerUser.sellerId ||
+    const store = sellerStores.find(s => 
+      s.id === sellerUser.storeId || 
+      s.sellerId === sellerUser.sellerId || 
       s.sellerEmail?.toLowerCase() === sellerUser.email.toLowerCase()
     );
 
-    if (!store && sellerUser.isAdmin) {
-      store = sellerStores.find(s => s.id === (updateData.id || updateData.storeId || ADMIN_STORE_ID)) || defaultAdminStore;
-    }
-
     if (!store) {
-      return res.status(404).json({ success: false, message: 'Store not found' });
+      return res.status(404).json({ success: false, message: 'Store profile not found.' });
     }
 
-    // Only allow updating safe fields
-    if (updateData.storeName) store.storeName = updateData.storeName;
-    if (updateData.tagline !== undefined) store.tagline = updateData.tagline;
-    if (updateData.description !== undefined) store.description = updateData.description;
-    if (updateData.logoUrl !== undefined) store.logoUrl = updateData.logoUrl;
-    if (updateData.bannerUrl !== undefined) store.bannerUrl = updateData.bannerUrl;
-    if (Array.isArray(updateData.photos)) store.photos = updateData.photos;
-    if (updateData.coverPhoto !== undefined) store.coverPhoto = updateData.coverPhoto;
-    if (updateData.phone !== undefined) store.phone = updateData.phone;
-    if (updateData.whatsapp !== undefined) store.whatsapp = updateData.whatsapp;
-    if (updateData.city !== undefined) store.city = updateData.city;
-    if (updateData.address !== undefined) store.address = updateData.address;
-    if (updateData.returnPolicy !== undefined) store.returnPolicy = updateData.returnPolicy;
-    if (updateData.shippingPolicy !== undefined) store.shippingPolicy = updateData.shippingPolicy;
-    if (updateData.bankTitle !== undefined) store.bankTitle = updateData.bankTitle;
-    if (updateData.bankAccountNumber !== undefined) store.bankAccountNumber = updateData.bankAccountNumber;
-    if (updateData.bankName !== undefined) store.bankName = updateData.bankName;
-    if (updateData.easyPaisaNumber !== undefined) store.easyPaisaNumber = updateData.easyPaisaNumber;
-    if (updateData.jazzCashNumber !== undefined) store.jazzCashNumber = updateData.jazzCashNumber;
-    if (Array.isArray(updateData.departments)) store.departments = updateData.departments;
-
-    store.updatedAt = new Date().toISOString();
-
-    if (firestoreDb) {
-      await firestoreDb.collection('sellerStores').doc(store.id).set(store, { merge: true }).catch((err: any) => handleFirestoreError('FirestoreOp', err));
-    }
-
-    res.json({ success: true, store, message: 'Store branding & settings updated successfully!' });
-  } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message });
+    return res.json({ success: true, store });
   }
+
+  if (req.method === 'PUT' || req.method === 'POST') {
+    try {
+      const sellerUser = (req as any).sellerUser;
+      const updateData = req.body || {};
+
+      let store = sellerStores.find(s => 
+        s.id === (updateData.id || updateData.storeId || sellerUser.storeId) || 
+        s.sellerId === sellerUser.sellerId ||
+        s.sellerEmail?.toLowerCase() === sellerUser.email.toLowerCase()
+      );
+
+      if (!store && sellerUser.isAdmin) {
+        store = sellerStores.find(s => s.id === (updateData.id || updateData.storeId || ADMIN_STORE_ID)) || defaultAdminStore;
+      }
+
+      if (!store) {
+        return res.status(404).json({ success: false, message: 'Store not found' });
+      }
+
+      // Only allow updating safe fields
+      if (updateData.storeName) store.storeName = updateData.storeName;
+      if (updateData.tagline !== undefined) store.tagline = updateData.tagline;
+      if (updateData.description !== undefined) store.description = updateData.description;
+      if (updateData.logoUrl !== undefined) store.logoUrl = updateData.logoUrl;
+      if (updateData.storeLogo !== undefined) store.storeLogo = updateData.storeLogo;
+      if (updateData.bannerUrl !== undefined) store.bannerUrl = updateData.bannerUrl;
+      if (updateData.storeBanner !== undefined) store.storeBanner = updateData.storeBanner;
+      if (Array.isArray(updateData.photos)) store.photos = updateData.photos;
+      if (updateData.coverPhoto !== undefined) store.coverPhoto = updateData.coverPhoto;
+      if (updateData.phone !== undefined) store.phone = updateData.phone;
+      if (updateData.whatsapp !== undefined) store.whatsapp = updateData.whatsapp;
+      if (updateData.city !== undefined) store.city = updateData.city;
+      if (updateData.address !== undefined) store.address = updateData.address;
+      if (updateData.returnPolicy !== undefined) store.returnPolicy = updateData.returnPolicy;
+      if (updateData.shippingPolicy !== undefined) store.shippingPolicy = updateData.shippingPolicy;
+      if (updateData.bankTitle !== undefined) store.bankTitle = updateData.bankTitle;
+      if (updateData.bankAccountNumber !== undefined) store.bankAccountNumber = updateData.bankAccountNumber;
+      if (updateData.bankName !== undefined) store.bankName = updateData.bankName;
+      if (updateData.easyPaisaNumber !== undefined) store.easyPaisaNumber = updateData.easyPaisaNumber;
+      if (updateData.jazzCashNumber !== undefined) store.jazzCashNumber = updateData.jazzCashNumber;
+      if (Array.isArray(updateData.departments)) store.departments = updateData.departments;
+
+      store.updatedAt = new Date().toISOString();
+
+      if (firestoreDb) {
+        await firestoreDb.collection('sellerStores').doc(store.id).set(store, { merge: true }).catch((err: any) => handleFirestoreError('FirestoreOp', err));
+      }
+
+      return res.json({ success: true, store, message: 'Store branding & settings updated successfully!' });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message });
+    }
+  }
+
+  res.status(405).json({ success: false, message: 'Method Not Allowed' });
 });
 
 // 13. Seller: Get Only My Products (STRICT Data Isolation)

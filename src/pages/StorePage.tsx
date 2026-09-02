@@ -15,7 +15,11 @@ import {
   Truck,
   Star,
   CheckCircle,
-  ArrowLeft
+  ArrowLeft,
+  Share2,
+  Copy,
+  Check,
+  Globe
 } from 'lucide-react';
 
 interface StorePageProps {
@@ -55,6 +59,17 @@ export const StorePage: React.FC<StorePageProps> = ({
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [sortBy, setSortBy] = useState<'featured' | 'price-low' | 'price-high' | 'latest'>('featured');
   const [activeTab, setActiveSubTab] = useState<'products' | 'policies' | 'about' | 'gallery'>('products');
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const fullStoreUrl = typeof window !== 'undefined' 
+    ? `${window.location.origin}/store/${storeSlug}`
+    : `/store/${storeSlug}`;
+
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(fullStoreUrl);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2500);
+  };
 
   useEffect(() => {
     setLoading(true);
@@ -177,8 +192,22 @@ export const StorePage: React.FC<StorePageProps> = ({
             </div>
           </div>
 
-          {/* Quick Contact CTAs */}
+          {/* Quick Contact & Share CTAs */}
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer shadow-xs ${
+                copiedLink
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+              }`}
+              title="Copy direct shareable store URL"
+            >
+              {copiedLink ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
+              <span>{copiedLink ? 'Store URL Copied!' : 'Share Store Link'}</span>
+            </button>
+
             <a
               href={`https://wa.me/${store.whatsapp.replace(/[^0-9]/g, '')}?text=Hi%20${encodeURIComponent(store.storeName)},%20I%20am%20inquiring%20about%20your%20products%20on%20Zentor%20Marketplace`}
               target="_blank"
@@ -197,6 +226,23 @@ export const StorePage: React.FC<StorePageProps> = ({
               <span>Call Store</span>
             </a>
           </div>
+        </div>
+
+        {/* Public Storefront URL bar */}
+        <div className="mx-6 sm:mx-8 mb-4 px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/80 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300 font-mono text-[11px] truncate">
+            <Globe className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            <span className="text-slate-400">Direct Store Link:</span>
+            <span className="font-bold text-slate-900 dark:text-slate-100 truncate">{fullStoreUrl}</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleCopyLink}
+            className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1 cursor-pointer shrink-0 ml-auto"
+          >
+            {copiedLink ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+            <span>{copiedLink ? 'Copied to clipboard!' : 'Copy Link'}</span>
+          </button>
         </div>
 
         {/* Store Tabs */}

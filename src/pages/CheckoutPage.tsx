@@ -352,17 +352,30 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 const qty = item.quantity || 1;
 
                 return (
-                  <div key={prod.id || idx} className="py-3 flex items-center gap-3 text-xs">
+                  <div key={prod.id || idx} className="py-3.5 flex items-start gap-3 text-xs">
                     <img
                       src={prod.images?.[0] || 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?auto=format&fit=crop&w=300&q=80'}
                       alt=""
-                      className="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                      className="w-14 h-14 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                     />
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center gap-1.5 text-[10px] text-amber-600 font-black uppercase">
+                        <span>{prod.brand}</span>
+                        <span>•</span>
+                        <span>{prod.condition || 'Fresh Imported'}</span>
+                      </div>
                       <h4 className="font-bold text-slate-900 dark:text-white line-clamp-1">{prod.name}</h4>
-                      <div className="text-[10px] text-slate-400">Qty: {qty} × PKR {price.toLocaleString()}</div>
+                      {prod.description && (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 italic">
+                          {prod.description}
+                        </p>
+                      )}
+                      <div className="text-[10px] text-slate-400 flex items-center gap-2 pt-0.5">
+                        <span>Qty: {qty} × PKR {price.toLocaleString()}</span>
+                        <span className="text-emerald-600 font-bold">({prod.warranty || 'Checking Warranty'})</span>
+                      </div>
                     </div>
-                    <span className="font-black text-slate-900 dark:text-white">
+                    <span className="font-black text-slate-900 dark:text-white shrink-0">
                       PKR {(price * qty).toLocaleString()}
                     </span>
                   </div>

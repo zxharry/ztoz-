@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   Search, 
   ShoppingBag, 
@@ -86,6 +86,30 @@ export const Header: React.FC<HeaderProps> = ({
   const [searchFocused, setSearchFocused] = useState(false);
   const [categoryDropdown, setCategoryDropdown] = useState(false);
   const [hoveredCatIndex, setHoveredCatIndex] = useState<number | null>(0);
+  const categoryDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Close dropdown on click outside or escape key
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (categoryDropdownRef.current && !categoryDropdownRef.current.contains(event.target as Node)) {
+        setCategoryDropdown(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setCategoryDropdown(false);
+      }
+    };
+
+    if (categoryDropdown) {
+      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleKeyDown);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [categoryDropdown]);
 
   // Department icon mapper
   const getCatIcon = (name: string) => {
@@ -138,7 +162,7 @@ export const Header: React.FC<HeaderProps> = ({
   const displayCategories = categories && categories.length > 0 ? categories : CATEGORIES;
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors w-full overflow-hidden">
+    <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors w-full">
       {/* 1. TOP ANNOUNCEMENT TICKER */}
       <div className="bg-slate-950 text-slate-100 text-[11px] py-1 px-3 sm:px-6 font-medium border-b border-slate-800/80 w-full">
         <div className="max-w-7xl mx-auto flex justify-between items-center gap-2">
@@ -550,36 +574,45 @@ export const Header: React.FC<HeaderProps> = ({
           
           {/* Departments Mega Menu Dropdown */}
           <div className="flex items-center gap-3">
-            <div className="relative">
+            <div className="relative" ref={categoryDropdownRef}>
               <button
+                type="button"
+                id="all-departments-dropdown-btn"
                 onClick={() => setCategoryDropdown(!categoryDropdown)}
-                className="bg-slate-950 hover:bg-slate-900 dark:bg-amber-500 dark:hover:bg-amber-600 text-white dark:text-slate-950 text-xs font-black px-3.5 py-2 rounded-xl flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
+                className={`px-4 py-2 rounded-xl flex items-center gap-2 text-xs font-black transition-all cursor-pointer shadow-xs ${
+                  categoryDropdown
+                    ? 'bg-amber-500 text-slate-950 ring-2 ring-amber-400/50'
+                    : 'bg-slate-950 hover:bg-slate-900 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-slate-950'
+                }`}
+                aria-expanded={categoryDropdown}
+                title="Browse All 14 Departments & Subcategories"
               >
                 <Grid className="w-3.5 h-3.5 text-amber-400 dark:text-slate-950" />
                 <span>All 14 Departments</span>
-                <ChevronDown className="w-3.5 h-3.5 opacity-75" />
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${categoryDropdown ? 'rotate-180 opacity-100' : 'opacity-75'}`} />
               </button>
 
               {/* Mega Menu Overlay Container */}
               {categoryDropdown && (
                 <div 
-                  className="absolute top-full left-0 mt-2 w-[720px] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-700 p-4 z-50 transition-all grid grid-cols-12 gap-4"
+                  className="absolute top-full left-0 mt-2 w-[740px] max-w-[90vw] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-700 p-4 z-50 transition-all grid grid-cols-12 gap-4 animate-in fade-in slide-in-from-top-2 duration-150"
                   onMouseLeave={() => setCategoryDropdown(false)}
                 >
                   {/* Left Column: Department List */}
-                  <div className="col-span-6 max-h-[420px] overflow-y-auto pr-1 space-y-1">
+                  <div className="col-span-6 max-h-[440px] overflow-y-auto pr-1 space-y-1 scrollbar-thin">
                     <div className="flex items-center justify-between px-2 pb-2 mb-1 border-b border-slate-100 dark:border-slate-800">
                       <span className="text-[10px] font-black uppercase text-amber-600 dark:text-amber-400 tracking-wider">
                         Browse Departments ({displayCategories.length})
                       </span>
                       <button
+                        type="button"
                         onClick={() => {
                           setSelectedCategory('all');
                           if (setSelectedSubCategory) setSelectedSubCategory('all');
                           setActiveTab('shop');
                           setCategoryDropdown(false);
                         }}
-                        className="text-[11px] font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                        className="text-[11px] font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                       >
                         View All Items &rarr;
                       </button>
@@ -587,6 +620,7 @@ export const Header: React.FC<HeaderProps> = ({
 
                     {displayCategories.map((cat, idx) => {
                       const isHovered = hoveredCatIndex === idx;
+                      const isCurrentlySelected = selectedCategory === cat.name;
                       return (
                         <div
                           key={cat.id}
@@ -595,6 +629,8 @@ export const Header: React.FC<HeaderProps> = ({
                           className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between cursor-pointer transition-colors ${
                             isHovered
                               ? 'bg-amber-500 text-slate-950 shadow-xs'
+                              : isCurrentlySelected
+                              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                               : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                           }`}
                         >
@@ -635,18 +671,31 @@ export const Header: React.FC<HeaderProps> = ({
 
                         {/* Subcategory Pills */}
                         <div className="pt-2 border-t border-slate-200/60 dark:border-slate-800">
-                          <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block mb-2">
-                            Select Subcategory:
-                          </span>
-                          <div className="flex flex-wrap gap-1.5 max-h-52 overflow-y-auto">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">
+                              Select Subcategory:
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSelectCat(displayCategories[hoveredCatIndex].name);
+                              }}
+                              className="text-[10px] font-black text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
+                            >
+                              All {displayCategories[hoveredCatIndex].name} &rarr;
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5 max-h-52 overflow-y-auto pr-1">
                             {(displayCategories[hoveredCatIndex].subcategories || []).map((sub, sIdx) => (
                               <button
                                 key={sIdx}
+                                type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   handleSelectSub(displayCategories[hoveredCatIndex].name, sub);
                                 }}
-                                className="bg-white dark:bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-bold px-2.5 py-1 rounded-lg transition-colors shadow-2xs text-left"
+                                className="bg-white dark:bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-bold px-2.5 py-1 rounded-lg transition-colors shadow-2xs text-left cursor-pointer"
                               >
                                 {sub}
                               </button>
@@ -660,13 +709,14 @@ export const Header: React.FC<HeaderProps> = ({
                       </div>
                     )}
 
-                    <div className="pt-4 mt-2 border-t border-slate-200/60 dark:border-slate-800">
+                    <div className="pt-4 mt-2 border-t border-slate-200/60 dark:border-slate-800 space-y-2">
                       <button
+                        type="button"
                         onClick={() => {
                           setActiveTab('categories');
                           setCategoryDropdown(false);
                         }}
-                        className="w-full bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-amber-400 text-xs font-black py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-colors"
+                        className="w-full bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-amber-400 text-xs font-black py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                       >
                         <Boxes className="w-3.5 h-3.5" />
                         <span>Open 14-Department Visual Directory</span>
@@ -678,14 +728,16 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
 
             {/* Quick Navigation Links */}
-            <nav className="flex items-center gap-1 text-xs font-bold text-slate-600 dark:text-slate-300">
+            <nav className="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300">
               <button
                 onClick={() => {
                   setActiveTab('home');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`px-2.5 py-1.5 rounded-xl transition-colors ${
-                  activeTab === 'home' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 font-black' : 'hover:text-slate-900 dark:hover:text-white'
+                className={`px-3 py-1.5 rounded-xl transition-all ${
+                  activeTab === 'home' 
+                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 font-black shadow-2xs' 
+                    : 'hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800/60'
                 }`}
               >
                 Home
@@ -697,58 +749,29 @@ export const Header: React.FC<HeaderProps> = ({
                   if (setSelectedSubCategory) setSelectedSubCategory('all');
                   setActiveTab('shop');
                 }}
-                className={`px-2.5 py-1.5 rounded-xl transition-colors ${
-                  activeTab === 'shop' && selectedCategory === 'all' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 font-black' : 'hover:text-slate-900 dark:hover:text-white'
+                className={`px-3 py-1.5 rounded-xl transition-all ${
+                  activeTab === 'shop' && selectedCategory === 'all' 
+                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 font-black shadow-2xs' 
+                    : 'hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800/60'
                 }`}
               >
-                Catalog
+                Explore Catalog
               </button>
 
               <button
                 onClick={() => {
-                  setActiveTab('categories');
+                  setSelectedCategory('Deals & Offers');
+                  if (setSelectedSubCategory) setSelectedSubCategory('all');
+                  setActiveTab('shop');
                 }}
-                className={`px-2.5 py-1.5 rounded-xl transition-colors flex items-center gap-1 ${
-                  activeTab === 'categories' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 font-black' : 'hover:text-slate-900 dark:hover:text-white'
+                className={`px-3 py-1.5 rounded-xl transition-all flex items-center gap-1 font-black ${
+                  selectedCategory === 'Deals & Offers' 
+                    ? 'bg-red-500/15 text-red-600 dark:text-red-400 shadow-2xs' 
+                    : 'text-red-500 hover:text-red-600 hover:bg-red-500/10 dark:hover:bg-red-500/20'
                 }`}
               >
-                <Boxes className="w-3.5 h-3.5 text-amber-500" />
-                <span>All Departments</span>
-              </button>
-
-              <button
-                onClick={() => handleSelectCat('Fashion & Clothing')}
-                className="px-2.5 py-1.5 rounded-xl hover:text-slate-900 dark:hover:text-white transition-colors"
-              >
-                Fashion
-              </button>
-
-              <button
-                onClick={() => handleSelectCat('Electronics')}
-                className="px-2.5 py-1.5 rounded-xl hover:text-slate-900 dark:hover:text-white transition-colors"
-              >
-                Electronics
-              </button>
-
-              <button
-                onClick={() => handleSelectCat('Beauty & Personal Care')}
-                className="px-2.5 py-1.5 rounded-xl hover:text-slate-900 dark:hover:text-white transition-colors"
-              >
-                Beauty & Care
-              </button>
-
-              <button
-                onClick={() => handleSelectCat('Home & Living')}
-                className="px-2.5 py-1.5 rounded-xl hover:text-slate-900 dark:hover:text-white transition-colors"
-              >
-                Home & Living
-              </button>
-
-              <button
-                onClick={() => handleSelectCat('Deals & Offers')}
-                className="px-2.5 py-1.5 rounded-xl hover:text-slate-900 dark:hover:text-white text-red-500 font-bold transition-colors"
-              >
-                🔥 Deals
+                <Flame className="w-3.5 h-3.5 text-red-500 animate-pulse" />
+                <span>Mega Deals</span>
               </button>
 
               <button
@@ -756,8 +779,10 @@ export const Header: React.FC<HeaderProps> = ({
                   setActiveTab('stores');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`px-2.5 py-1.5 rounded-xl transition-colors flex items-center gap-1 ${
-                  activeTab === 'stores' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 font-black' : 'hover:text-slate-900 dark:hover:text-white'
+                className={`px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 ${
+                  activeTab === 'stores' 
+                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 font-black shadow-2xs' 
+                    : 'hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800/60'
                 }`}
               >
                 <Store className="w-3.5 h-3.5 text-amber-500" />
@@ -766,27 +791,54 @@ export const Header: React.FC<HeaderProps> = ({
 
               <button
                 onClick={() => setActiveTab('wholesale')}
-                className={`px-2.5 py-1.5 rounded-xl transition-colors flex items-center gap-1 text-amber-600 dark:text-amber-400 font-extrabold ${
-                  activeTab === 'wholesale' ? 'bg-amber-500/20' : 'hover:bg-amber-500/10'
+                className={`px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-black ${
+                  activeTab === 'wholesale' 
+                    ? 'bg-amber-500/20 shadow-2xs ring-1 ring-amber-500/30' 
+                    : 'hover:bg-amber-500/10'
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Wholesale</span>
+                <span>Wholesale Hub</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('tracking')}
+                className={`px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 ${
+                  activeTab === 'tracking' 
+                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 font-black shadow-2xs' 
+                    : 'hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800/60'
+                }`}
+              >
+                <Truck className="w-3.5 h-3.5 text-slate-400" />
+                <span>Track Order</span>
               </button>
             </nav>
           </div>
 
-          {/* Right Highlights */}
-          <div className="flex items-center gap-3 text-xs font-bold text-slate-500">
-            <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-              <ShieldCheck className="w-4 h-4" />
+          {/* Right Highlights & Trust Assurances */}
+          <div className="flex items-center gap-3 lg:gap-4 shrink-0 text-xs font-bold">
+            <div className="flex items-center gap-2 bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 px-3 py-1.5 rounded-xl border border-emerald-500/20">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>100% Genuine Certified</span>
             </div>
-            <span>•</span>
-            <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
-              <Flame className="w-4 h-4" />
-              <span>Checking Warranty</span>
+
+            <div className="flex items-center gap-2 bg-amber-500/10 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 px-3 py-1.5 rounded-xl border border-amber-500/20">
+              <Truck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>Nationwide Fast Delivery</span>
             </div>
+
+            {storeSettings.whatsappNumber && (
+              <a
+                href={`https://wa.me/${storeSettings.whatsappNumber.replace(/[^0-9]/g, '')}`}
+                target="_blank"
+                rel="noreferrer"
+                className="hidden xl:flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 transition-colors"
+                title="Direct WhatsApp Support"
+              >
+                <PhoneCall className="w-3.5 h-3.5 text-emerald-500" />
+                <span className="font-mono">{storeSettings.whatsappNumber}</span>
+              </a>
+            )}
           </div>
         </div>
       </div>

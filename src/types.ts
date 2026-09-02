@@ -77,7 +77,9 @@ export interface SellerStore {
   tagline?: string;
   description: string;
   logoUrl?: string;
+  storeLogo?: string;
   bannerUrl?: string;
+  storeBanner?: string;
   photos?: string[]; // Store Showroom & Facility Photos Gallery
   coverPhoto?: string;
   phone: string;

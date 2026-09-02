@@ -166,10 +166,23 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                   )}
                 </div>
 
+                {/* Product General Description */}
+                <div className="mt-3.5 p-3 rounded-2xl bg-amber-500/5 dark:bg-slate-800/80 border border-amber-500/20 text-xs space-y-1">
+                  <div className="flex items-center gap-1.5 font-black text-slate-900 dark:text-white text-[11px]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                    <span>Product General Description</span>
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed line-clamp-3">
+                    {product.description && product.description.trim() 
+                      ? product.description 
+                      : `The ${product.name} is genuine, tested, and comes with a ${product.warranty || 'checking warranty'} in ${product.condition || 'Brand New'} condition.`}
+                  </p>
+                </div>
+
                 {/* Key Specs Pills */}
-                <div className="mt-4 space-y-2">
+                <div className="mt-3 space-y-2">
                   <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                    Key Specifications
+                    Key Specifications & Details
                   </h4>
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     {product.processor && (
@@ -196,14 +209,38 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                         </span>
                       </div>
                     )}
+                    {product.displaySize && (
+                      <div className="bg-slate-50 dark:bg-slate-800 p-2 rounded-xl border border-slate-100 dark:border-slate-700">
+                        <span className="text-[10px] text-slate-400 block">Display</span>
+                        <span className="font-bold text-slate-800 dark:text-slate-200 block">
+                          {product.displaySize}
+                        </span>
+                      </div>
+                    )}
                     <div className="bg-slate-50 dark:bg-slate-800 p-2 rounded-xl border border-slate-100 dark:border-slate-700">
                       <span className="text-[10px] text-slate-400 block">Warranty</span>
                       <span className="font-bold text-emerald-600 dark:text-emerald-400 block">
                         {product.warranty || 'Checking Warranty'}
                       </span>
                     </div>
+                    {product.color && (
+                      <div className="bg-slate-50 dark:bg-slate-800 p-2 rounded-xl border border-slate-100 dark:border-slate-700">
+                        <span className="text-[10px] text-slate-400 block">Color</span>
+                        <span className="font-bold text-slate-800 dark:text-slate-200 block">
+                          {product.color}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
+
+                {/* What's In The Box if available */}
+                {Array.isArray(product.includes) && product.includes.length > 0 && (
+                  <div className="mt-2 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-xl border border-slate-100 dark:border-slate-700/60">
+                    <span className="font-bold text-slate-700 dark:text-slate-200 block text-[10px] uppercase">Includes in Box:</span>
+                    <span className="line-clamp-1">{product.includes.join(' • ')}</span>
+                  </div>
+                )}
 
                 {/* Stock status */}
                 <div className="mt-3 flex items-center gap-2 text-xs">
