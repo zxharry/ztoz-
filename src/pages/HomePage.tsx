@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   ShieldCheck, 
   Truck, 
@@ -25,10 +25,26 @@ import {
   Package,
   Layers,
   MapPin,
-  Award
+  Award,
+  Shirt,
+  Smartphone,
+  Home,
+  HeartPulse,
+  UtensilsCrossed,
+  Baby,
+  Dumbbell,
+  Car,
+  BookOpen,
+  Gem,
+  Wrench,
+  MousePointer,
+  Hand,
+  Pause,
+  Play,
+  ShoppingBag
 } from 'lucide-react';
 import { Product, StoreSettings, CategoryItem, MarketplaceBanner, ProductReview, SellerStore } from '../types';
-import { CATEGORIES } from '../data/initialLaptops';
+import { CATEGORIES, MARKETPLACE_BANNERS } from '../data/initialLaptops';
 import { ProductCard } from '../components/ProductCard';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -114,15 +130,143 @@ export const HomePage: React.FC<HomePageProps> = ({
     return () => clearInterval(timer);
   }, []);
 
-  // Banner auto rotation
-  const activeBanners = useMemo(() => banners.filter(b => b.active || b.isActive), [banners]);
+  // 1. ALL CATEGORIES MARKETPLACE BANNERS (Combine custom banners with default comprehensive category suite)
+  const activeBanners = useMemo(() => {
+    const defaultList = MARKETPLACE_BANNERS;
+    if (!banners || banners.length === 0) return defaultList;
+    const customList = banners.filter(b => b.active || b.isActive);
+    if (customList.length === 0) return defaultList;
+    
+    // Combine custom banners with any default category banners not already in the list
+    const combined = [...customList];
+    for (const def of defaultList) {
+      const alreadyHas = combined.some(
+        b => b.id === def.id || (b.linkCategory && b.linkCategory.toLowerCase() === def.linkCategory?.toLowerCase())
+      );
+      if (!alreadyHas) {
+        combined.push(def);
+      }
+    }
+    return combined;
+  }, [banners]);
+
+  // Interactive 3D Cursor & Touch States
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const [cursorPos, setCursorPos] = useState({ x: 50, y: 50 });
+  const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0, normX: 0, normY: 0 });
+  const [isHovered, setIsHovered] = useState(false);
+  const [isAutoPlayPaused, setIsAutoPlayPaused] = useState(false);
+  const [autoProgress, setAutoProgress] = useState(0);
+
+  // Touch Drag Gestures
+  const [touchStartX, setTouchStartX] = useState(0);
+  const [dragOffset, setDragOffset] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  // Auto rotation with smooth progress ring/bar & pause on user hover or touch
   useEffect(() => {
-    if (activeBanners.length <= 1) return;
-    const interval = setInterval(() => {
-      setActiveBannerIndex((prev) => (prev + 1) % activeBanners.length);
-    }, 6000);
-    return () => clearInterval(interval);
-  }, [activeBanners.length]);
+    if (activeBanners.length <= 1 || isHovered || isAutoPlayPaused || isDragging) return;
+
+    const intervalMs = 6000;
+    const tickMs = 60;
+    const step = 100 / (intervalMs / tickMs);
+
+    const progressTimer = setInterval(() => {
+      setAutoProgress(prev => {
+        if (prev >= 100) {
+          setActiveBannerIndex(idx => (idx + 1) % activeBanners.length);
+          return 0;
+        }
+        return prev + step;
+      });
+    }, tickMs);
+
+    return () => clearInterval(progressTimer);
+  }, [activeBanners.length, isHovered, isAutoPlayPaused, isDragging]);
+
+  // Reset progress when banner changes manually
+  useEffect(() => {
+    setAutoProgress(0);
+  }, [activeBannerIndex]);
+
+  // Mouse move handler: 3D perspective tilt + dynamic radiant spotlight
+  const handleBannerMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!carouselRef.current) return;
+    const rect = carouselRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const xPercent = Math.max(0, Math.min(100, (x / rect.width) * 100));
+    const yPercent = Math.max(0, Math.min(100, (y / rect.height) * 100));
+    const normX = ((x / rect.width) - 0.5) * 2; // -1 (left) to +1 (right)
+    const normY = ((y / rect.height) - 0.5) * 2; // -1 (top) to +1 (bottom)
+
+    setCursorPos({ x: xPercent, y: yPercent });
+    setTilt({
+      rotateX: -normY * 5.5, // subtle tilt in degrees
+      rotateY: normX * 6.5,
+      normX,
+      normY
+    });
+    setIsHovered(true);
+  };
+
+  const handleBannerMouseEnter = () => {
+    setIsHovered(true);
+  };
+
+  const handleBannerMouseLeave = () => {
+    setIsHovered(false);
+    setTilt({ rotateX: 0, rotateY: 0, normX: 0, normY: 0 });
+    setCursorPos({ x: 50, y: 50 });
+  };
+
+  // Customer Touch Gestures (swipe left/right)
+  const handleBannerTouchStart = (e: React.TouchEvent) => {
+    setIsDragging(true);
+    setTouchStartX(e.touches[0].clientX);
+    setDragOffset(0);
+    setIsAutoPlayPaused(true);
+  };
+
+  const handleBannerTouchMove = (e: React.TouchEvent) => {
+    if (!isDragging) return;
+    const currentX = e.touches[0].clientX;
+    const deltaX = currentX - touchStartX;
+    // Apply rubber band friction to drag
+    setDragOffset(deltaX);
+  };
+
+  const handleBannerTouchEnd = () => {
+    if (!isDragging) return;
+    setIsDragging(false);
+    if (dragOffset < -45) {
+      // Swiped left -> next
+      setActiveBannerIndex(prev => (prev + 1) % activeBanners.length);
+    } else if (dragOffset > 45) {
+      // Swiped right -> prev
+      setActiveBannerIndex(prev => (prev - 1 + activeBanners.length) % activeBanners.length);
+    }
+    setDragOffset(0);
+    setTimeout(() => setIsAutoPlayPaused(false), 2000);
+  };
+
+  // Helper for Category Icons
+  const getBannerCategoryIcon = (categoryKey?: string, linkCategory?: string) => {
+    const key = (categoryKey || linkCategory || '').toLowerCase();
+    if (key.includes('fashion') || key.includes('cloth') || key.includes('apparel')) return <Shirt className="w-3.5 h-3.5" />;
+    if (key.includes('electron') || key.includes('laptop') || key.includes('phone') || key.includes('gadget')) return <Smartphone className="w-3.5 h-3.5" />;
+    if (key.includes('home') || key.includes('living') || key.includes('decor') || key.includes('furniture')) return <Home className="w-3.5 h-3.5" />;
+    if (key.includes('beauty') || key.includes('cosmetic') || key.includes('care') || key.includes('skincare')) return <Sparkles className="w-3.5 h-3.5" />;
+    if (key.includes('health') || key.includes('wellness') || key.includes('fitness') || key.includes('vitamin')) return <HeartPulse className="w-3.5 h-3.5" />;
+    if (key.includes('grocery') || key.includes('food') || key.includes('pantry') || key.includes('snack')) return <UtensilsCrossed className="w-3.5 h-3.5" />;
+    if (key.includes('baby') || key.includes('kid') || key.includes('toy')) return <Baby className="w-3.5 h-3.5" />;
+    if (key.includes('sport') || key.includes('outdoor') || key.includes('gym')) return <Dumbbell className="w-3.5 h-3.5" />;
+    if (key.includes('auto') || key.includes('car') || key.includes('motor')) return <Car className="w-3.5 h-3.5" />;
+    if (key.includes('book') || key.includes('stationery') || key.includes('pen')) return <BookOpen className="w-3.5 h-3.5" />;
+    if (key.includes('jewelry') || key.includes('watch') || key.includes('gold')) return <Gem className="w-3.5 h-3.5" />;
+    if (key.includes('tool') || key.includes('hardware') || key.includes('drill')) return <Wrench className="w-3.5 h-3.5" />;
+    return <Layers className="w-3.5 h-3.5" />;
+  };
 
   // 1. SMART TRENDING PRODUCTS ALGORITHM (DYNAMIC ACROSS ALL APPROVED STORES)
   const trendingProducts = useMemo(() => {
@@ -192,7 +336,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     },
     {
       q: 'How do I pay using EasyPaisa, JazzCash, or Cash on Delivery?',
-      a: `You can order directly online with nationwide Cash on Delivery (COD), or pay in advance via EasyPaisa / JazzCash (${storeSettings.easyPaisaNumber || '0331-9060667'}) and Meezan Bank Transfer for priority express dispatch.`
+      a: `You can order directly online with nationwide Cash on Delivery (COD), or pay in advance via EasyPaisa / JazzCash (${storeSettings.easyPaisaNumber || '0301-5973935'}) and Meezan Bank Transfer for priority express dispatch.`
     },
     {
       q: 'Can I purchase directly from specific verified merchant stores?',
@@ -204,103 +348,344 @@ export const HomePage: React.FC<HomePageProps> = ({
     <div className="space-y-14 pb-20 bg-slate-50 dark:bg-slate-950 transition-colors font-sans">
       
       {/* ========================================================================= */}
-      {/* 1. HERO MARKETPLACE CAROUSEL */}
+      {/* 1. HERO MARKETPLACE CAROUSEL (3D Mouse Tracking & Customer Touch Responsive) */}
       {/* ========================================================================= */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 space-y-3">
         {activeBanners.length > 0 ? (
-          <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 h-[380px] sm:h-[460px] md:h-[500px]">
-            {activeBanners.map((banner, idx) => (
+          <div className="relative group select-none">
+            {/* 3D Perspective Stage Container */}
+            <div
+              ref={carouselRef}
+              onMouseMove={handleBannerMouseMove}
+              onMouseEnter={handleBannerMouseEnter}
+              onMouseLeave={handleBannerMouseLeave}
+              onTouchStart={handleBannerTouchStart}
+              onTouchMove={handleBannerTouchMove}
+              onTouchEnd={handleBannerTouchEnd}
+              style={{
+                perspective: '1200px'
+              }}
+              className="relative rounded-3xl overflow-hidden shadow-2xl border border-slate-200/80 dark:border-slate-800 h-[390px] sm:h-[460px] md:h-[500px] cursor-grab active:cursor-grabbing transition-shadow duration-500 hover:shadow-amber-500/10"
+            >
+              {/* Inner 3D Tilt Card Wrapper */}
               <div
-                key={banner.id || idx}
-                className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
-                  idx === activeBannerIndex ? 'opacity-100 z-10' : 'opacity-0 z-0'
-                }`}
+                className="relative w-full h-full will-change-transform"
+                style={{
+                  transform: `rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg) translateX(${dragOffset * 0.4}px)`,
+                  transition: isDragging ? 'none' : 'transform 0.15s cubic-bezier(0.16, 1, 0.3, 1)'
+                }}
               >
-                <img
-                  src={banner.imageUrl}
-                  alt={banner.title}
-                  className="w-full h-full object-cover"
+                {/* Dynamic Radiant Mouse Cursor Spotlight */}
+                <div
+                  className="absolute inset-0 pointer-events-none z-20 transition-opacity duration-300"
+                  style={{
+                    opacity: isHovered ? 1 : 0,
+                    background: `radial-gradient(circle 380px at ${cursorPos.x}% ${cursorPos.y}%, rgba(245, 158, 11, 0.22), rgba(251, 191, 36, 0.08) 35%, transparent 70%)`
+                  }}
                 />
-                <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/75 to-transparent flex items-center">
-                  <div className="max-w-2xl px-6 sm:px-12 space-y-4">
-                    {banner.badge && (
-                      <span className="inline-block bg-amber-500 text-slate-950 text-xs font-black px-3.5 py-1 rounded-full uppercase tracking-wider shadow-lg">
-                        {banner.badge}
-                      </span>
-                    )}
 
-                    <h1 className="text-2xl sm:text-4xl md:text-5xl font-black text-white leading-tight">
-                      {banner.title}
-                    </h1>
-
-                    <p className="text-xs sm:text-base text-slate-300 line-clamp-2 max-w-xl">
-                      {banner.subtitle}
-                    </p>
-
-                    <div className="flex flex-wrap items-center gap-3 pt-2">
-                      <button
-                        onClick={() => {
-                          if (banner.linkCategory) {
-                            setSelectedCategory(banner.linkCategory);
-                            setActiveTab('shop');
-                          } else if (banner.linkUrl?.includes('wholesale')) {
-                            setActiveTab('wholesale');
-                          } else {
-                            setActiveTab('shop');
-                          }
-                        }}
-                        className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs sm:text-sm px-6 py-3 rounded-2xl shadow-xl flex items-center gap-2 transition-all transform hover:scale-105"
-                      >
-                        <span>{banner.ctaText || banner.buttonText || 'Shop All Products'}</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-
-                      <a
-                        href={`https://wa.me/${(storeSettings.whatsappNumber || '+923319060667').replace('+', '')}?text=${encodeURIComponent(`Assalam-o-Alaikum Zentor Store, I want to inquire about: ${banner.title}`)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2 transition-all"
-                      >
-                        <MessageSquare className="w-4 h-4" />
-                        <span>WhatsApp Inquiry</span>
-                      </a>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-
-            {/* Carousel navigation controls */}
-            {activeBanners.length > 1 && (
-              <>
-                <button
-                  onClick={() => setActiveBannerIndex((prev) => (prev - 1 + activeBanners.length) % activeBanners.length)}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 z-20 bg-white/30 hover:bg-white/70 text-white hover:text-slate-950 p-2.5 rounded-full backdrop-blur-md transition-all shadow-md"
-                >
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-                <button
-                  onClick={() => setActiveBannerIndex((prev) => (prev + 1) % activeBanners.length)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 z-20 bg-white/30 hover:bg-white/70 text-white hover:text-slate-950 p-2.5 rounded-full backdrop-blur-md transition-all shadow-md"
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-
-                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex gap-2">
-                  {activeBanners.map((_, i) => (
-                    <button
-                      key={i}
-                      onClick={() => setActiveBannerIndex(i)}
-                      className={`h-2 rounded-full transition-all ${
-                        activeBannerIndex === i ? 'w-8 bg-amber-500' : 'w-2 bg-white/50'
+                {/* Banner Slides */}
+                {activeBanners.map((banner, idx) => {
+                  const isActive = idx === activeBannerIndex;
+                  return (
+                    <div
+                      key={banner.id || idx}
+                      className={`absolute inset-0 transition-all duration-700 ease-out overflow-hidden ${
+                        isActive
+                          ? 'opacity-100 scale-100 z-10 pointer-events-auto'
+                          : 'opacity-0 scale-95 z-0 pointer-events-none'
                       }`}
-                    />
-                  ))}
+                    >
+                      {/* Background Image with Opposite Parallax Shift */}
+                      <img
+                        src={banner.imageUrl}
+                        alt={banner.title}
+                        className="w-full h-full object-cover transition-transform duration-200 ease-out"
+                        style={{
+                          transform: isActive
+                            ? `scale(1.08) translate3d(${-tilt.normX * 12}px, ${-tilt.normY * 12}px, 0)`
+                            : 'scale(1)'
+                        }}
+                      />
+
+                      {/* Vignette & High-Contrast Gradient Backdrop */}
+                      <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/80 to-slate-950/20 sm:to-transparent flex items-center">
+                        <div className="max-w-2xl px-6 sm:px-12 space-y-3.5 sm:space-y-4">
+                          
+                          {/* 3D Floating Category Badge */}
+                          <div
+                            className="flex items-center gap-2 flex-wrap transition-transform duration-150 ease-out"
+                            style={{
+                              transform: `translate3d(${tilt.normX * 14}px, ${tilt.normY * 14}px, 30px)`
+                            }}
+                          >
+                            <span 
+                              className="inline-flex items-center gap-1.5 bg-amber-500 text-slate-950 text-[11px] sm:text-xs font-black px-3.5 py-1 rounded-full uppercase tracking-wider shadow-lg shadow-amber-500/20 border border-amber-400"
+                            >
+                              {getBannerCategoryIcon(banner.categoryKey, banner.linkCategory)}
+                              <span>{banner.badge || 'MEGA DEALS'}</span>
+                            </span>
+
+                            {banner.linkCategory && (
+                              <span className="hidden sm:inline-flex items-center gap-1 bg-white/15 backdrop-blur-md text-slate-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-white/10">
+                                {banner.linkCategory}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* 3D Floating Headline */}
+                          <h1
+                            className="text-2xl sm:text-4xl md:text-5xl font-black text-white leading-tight tracking-tight drop-shadow-md transition-transform duration-150 ease-out"
+                            style={{
+                              transform: `translate3d(${tilt.normX * 9}px, ${tilt.normY * 9}px, 20px)`
+                            }}
+                          >
+                            {banner.title}
+                          </h1>
+
+                          {/* 3D Floating Subtitle */}
+                          <p
+                            className="text-xs sm:text-base text-slate-300 line-clamp-2 max-w-xl font-medium leading-relaxed transition-transform duration-150 ease-out"
+                            style={{
+                              transform: `translate3d(${tilt.normX * 6}px, ${tilt.normY * 6}px, 12px)`
+                            }}
+                          >
+                            {banner.subtitle}
+                          </p>
+
+                          {/* Clickable Quick Tags for Category Sub-Departments */}
+                          {banner.tags && banner.tags.length > 0 && (
+                            <div 
+                              className="flex flex-wrap items-center gap-1.5 pt-1 transition-transform duration-150 ease-out"
+                              style={{
+                                transform: `translate3d(${tilt.normX * 8}px, ${tilt.normY * 8}px, 16px)`
+                              }}
+                            >
+                              <span className="text-[10px] font-bold text-amber-400/90 uppercase tracking-wider mr-1 hidden sm:inline">
+                                Popular:
+                              </span>
+                              {banner.tags.map((tag, tIdx) => (
+                                <button
+                                  key={tIdx}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (banner.linkCategory && banner.linkCategory !== 'all') {
+                                      setSelectedCategory(banner.linkCategory);
+                                    } else {
+                                      setSelectedCategory('all');
+                                    }
+                                    if (setSelectedSubCategory) {
+                                      setSelectedSubCategory(tag);
+                                    }
+                                    setActiveTab('shop');
+                                  }}
+                                  className="text-[10px] sm:text-[11px] font-bold bg-slate-900/80 hover:bg-amber-500 hover:text-slate-950 text-slate-200 px-2.5 py-0.5 rounded-lg border border-slate-700/80 hover:border-amber-400 transition-all cursor-pointer backdrop-blur-xs shadow-xs"
+                                >
+                                  {tag}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* 3D Floating Action Buttons */}
+                          <div
+                            className="flex flex-wrap items-center gap-3 pt-2 transition-transform duration-150 ease-out"
+                            style={{
+                              transform: `translate3d(${tilt.normX * 12}px, ${tilt.normY * 12}px, 25px)`
+                            }}
+                          >
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (banner.linkCategory && banner.linkCategory !== 'all') {
+                                  setSelectedCategory(banner.linkCategory);
+                                  setActiveTab('shop');
+                                } else if (banner.linkUrl?.includes('wholesale')) {
+                                  setActiveTab('wholesale');
+                                } else {
+                                  setSelectedCategory('all');
+                                  setActiveTab('shop');
+                                }
+                              }}
+                              className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm px-6 py-3 rounded-2xl shadow-xl shadow-amber-500/25 flex items-center gap-2 transition-all transform hover:scale-105 active:scale-95 cursor-pointer"
+                            >
+                              <span>{banner.ctaText || banner.buttonText || 'Shop Department'}</span>
+                              <ArrowRight className="w-4 h-4" />
+                            </button>
+
+                            <a
+                              href={`https://wa.me/${(storeSettings.whatsappNumber || '+923015973935').replace('+', '')}?text=${encodeURIComponent(`Assalam-o-Alaikum Zentor Marketplace, I want to inquire about: ${banner.title} (${banner.badge})`)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2 transition-all transform hover:scale-105 active:scale-95 cursor-pointer"
+                            >
+                              <MessageSquare className="w-4 h-4" />
+                              <span>WhatsApp Order</span>
+                            </a>
+                          </div>
+
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {/* Top Interactive Status HUD */}
+                <div className="absolute top-4 right-4 z-30 flex items-center gap-2">
+                  {/* Cursor Interaction Mode Indicator */}
+                  {isHovered ? (
+                    <div className="flex items-center gap-1.5 bg-slate-950/80 backdrop-blur-md border border-amber-500/50 text-amber-400 text-[10px] font-bold px-3 py-1 rounded-full shadow-lg">
+                      <MousePointer className="w-3 h-3 animate-pulse" />
+                      <span>3D Cursor Tilt Active</span>
+                    </div>
+                  ) : (
+                    <div className="hidden sm:flex items-center gap-1.5 bg-slate-950/60 backdrop-blur-md border border-white/10 text-slate-300 text-[10px] px-3 py-1 rounded-full">
+                      <Hand className="w-3 h-3 text-amber-400" />
+                      <span>Touch & Cursor Interactive</span>
+                    </div>
+                  )}
+
+                  {/* Play / Pause Toggle Button */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsAutoPlayPaused(prev => !prev);
+                    }}
+                    title={isAutoPlayPaused ? 'Resume Carousel Auto-rotation' : 'Pause Carousel Auto-rotation'}
+                    className="p-1.5 rounded-full bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-white/10 backdrop-blur-md transition-all shadow-md cursor-pointer"
+                  >
+                    {isAutoPlayPaused ? <Play className="w-3.5 h-3.5 text-amber-400" /> : <Pause className="w-3.5 h-3.5 text-slate-300" />}
+                  </button>
+
+                  {/* Slide Counter */}
+                  <span className="text-[10px] font-mono font-bold bg-slate-900/80 text-amber-400 px-2.5 py-1 rounded-full border border-white/10 backdrop-blur-md">
+                    {String(activeBannerIndex + 1).padStart(2, '0')} / {String(activeBanners.length).padStart(2, '0')}
+                  </span>
                 </div>
-              </>
+
+                {/* Navigation Arrows */}
+                {activeBanners.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveBannerIndex((prev) => (prev - 1 + activeBanners.length) % activeBanners.length);
+                      }}
+                      className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-30 bg-slate-950/60 hover:bg-amber-500 text-white hover:text-slate-950 p-2.5 sm:p-3 rounded-2xl backdrop-blur-md border border-white/10 transition-all shadow-xl hover:scale-110 cursor-pointer"
+                      aria-label="Previous Category Banner"
+                    >
+                      <ChevronLeft className="w-5 h-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveBannerIndex((prev) => (prev + 1) % activeBanners.length);
+                      }}
+                      className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-30 bg-slate-950/60 hover:bg-amber-500 text-white hover:text-slate-950 p-2.5 sm:p-3 rounded-2xl backdrop-blur-md border border-white/10 transition-all shadow-xl hover:scale-110 cursor-pointer"
+                      aria-label="Next Category Banner"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+
+                    {/* Bottom Navigation Indicators */}
+                    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 bg-slate-950/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10">
+                      {activeBanners.map((b, i) => (
+                        <button
+                          key={b.id || i}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveBannerIndex(i);
+                          }}
+                          title={b.badge || b.title}
+                          className={`h-2 rounded-full transition-all cursor-pointer ${
+                            activeBannerIndex === i
+                              ? 'w-7 bg-amber-400 shadow-sm shadow-amber-400/50'
+                              : 'w-2 bg-white/40 hover:bg-white/70'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {/* Bottom Auto-Play Slim Progress Line */}
+                {!isAutoPlayPaused && activeBanners.length > 1 && (
+                  <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-800/40 z-30 overflow-hidden">
+                    <div
+                      className="h-full bg-amber-400 transition-all duration-75 ease-linear"
+                      style={{ width: `${autoProgress}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Touch Swipe Feedback Chip for Mobile */}
+            {isDragging && (
+              <div className="sm:hidden absolute top-3 left-1/2 -translate-x-1/2 z-40 bg-amber-500 text-slate-950 font-black text-[10px] px-3 py-1 rounded-full shadow-lg">
+                {dragOffset < 0 ? 'Sliding to Next ➡️' : '⬅️ Sliding to Previous'}
+              </div>
             )}
           </div>
         ) : null}
+
+        {/* ========================================================================= */}
+        {/* ALL CATEGORIES INTERACTIVE QUICK-SWITCHER PILL BAR */}
+        {/* ========================================================================= */}
+        <div className="space-y-1.5 pt-1">
+          <div className="flex items-center justify-between px-1 text-xs">
+            <span className="font-extrabold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+              <span>Explore All Departments:</span>
+            </span>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:inline">
+              Hover or tap any category to preview its collection
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 no-scrollbar scroll-smooth">
+            {activeBanners.map((banner, bIdx) => {
+              const isCurrent = bIdx === activeBannerIndex;
+              const catLabel = banner.linkCategory === 'all' || !banner.linkCategory
+                ? 'All Deals'
+                : banner.linkCategory;
+
+              return (
+                <button
+                  key={banner.id || bIdx}
+                  type="button"
+                  onMouseEnter={() => setActiveBannerIndex(bIdx)}
+                  onClick={() => {
+                    setActiveBannerIndex(bIdx);
+                    // Also scroll banner into view if user tapped on mobile
+                    if (carouselRef.current) {
+                      carouselRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 border ${
+                    isCurrent
+                      ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md shadow-amber-500/20 scale-102'
+                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-amber-400 hover:text-amber-500 dark:hover:text-amber-400'
+                  }`}
+                >
+                  <span className={isCurrent ? 'text-slate-950' : 'text-amber-500'}>
+                    {getBannerCategoryIcon(banner.categoryKey, banner.linkCategory)}
+                  </span>
+                  <span>{catLabel}</span>
+                  {isCurrent && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-950 animate-ping ml-0.5" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </section>
 
       {/* ========================================================================= */}
@@ -807,7 +1192,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               Buying in Bulk? Get Direct Wholesale Rates Across All Merchant Stocks
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              We supply educational institutions, software houses, call centers, and tech retailers across Pakistan with bulk container laptops, iPhones, accessories, and components at unbeatable rates.
+              We supply retailers, commercial businesses, boutiques, corporate offices, and institutions across Pakistan with bulk apparel, home goods, consumer electronics, and daily essentials at unbeatable wholesale rates.
             </p>
 
             <div className="pt-2 flex flex-wrap items-center gap-3">
@@ -820,7 +1205,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               </button>
 
               <a
-                href={`https://wa.me/${(storeSettings.whatsappNumber || '+923319060667').replace('+', '')}?text=${encodeURIComponent('Assalam-o-Alaikum Zentor Store Wholesale Desk, I am interested in bulk quotation for laptops & phones.')}`}
+                href={`https://wa.me/${(storeSettings.whatsappNumber || '+923015973935').replace(/[^0-9]/g, '')}?text=${encodeURIComponent('Assalam-o-Alaikum Zentor Wholesale Desk, I am interested in bulk wholesale quotation.')}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs sm:text-sm px-5 py-3 rounded-2xl backdrop-blur-md flex items-center gap-2 transition-all"
@@ -855,7 +1240,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               userName: 'Ali Raza',
               userCity: 'Lahore',
               rating: 5,
-              comment: 'Ordered Dell Latitude 7420 Carbon. Exactly as described, 10/10 condition and delivered next day via COD in Lahore!',
+              comment: 'Ordered genuine Italian leather jacket & running sneakers. 100% authentic, exact sizing and delivered next day via COD in Lahore!',
               date: '2 days ago',
               verifiedPurchase: true
             },
@@ -864,16 +1249,16 @@ export const HomePage: React.FC<HomePageProps> = ({
               userName: 'Kamran Siddiqui',
               userCity: 'Karachi',
               rating: 5,
-              comment: 'Great experience buying an open box MacBook. Verified serial numbers and genuine charger. Highly recommended marketplace!',
+              comment: 'Ordered Nordic ceramic dinnerware and Apple MacBook. Everything arrived safely packaged with original seals. Highly recommended mega marketplace!',
               date: '4 days ago',
               verifiedPurchase: true
             },
             {
               id: 'r3',
-              userName: 'Zubair Shah',
+              userName: 'Fatima Tariq',
               userCity: 'Islamabad',
               rating: 5,
-              comment: 'Purchased 5 laptops for my software agency with wholesale discount. Fast communication on WhatsApp and smooth invoice.',
+              comment: 'Purchased Korean skincare serum and smart blender with wholesale discount. Fast communication on WhatsApp and instant tracking!',
               date: '1 week ago',
               verifiedPurchase: true
             }

@@ -33,7 +33,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, storeSettings, onO
             </div>
             <div>
               <h4 className="text-sm font-bold text-white">100% Genuine Certified Stock</h4>
-              <p className="text-xs text-slate-400 mt-1">Directly imported laptops, brand new phones, and pristine tech gear.</p>
+              <p className="text-xs text-slate-400 mt-1">Authentic verified products across fashion, home living, beauty, tech & electronics.</p>
             </div>
           </div>
 
@@ -74,22 +74,22 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, storeSettings, onO
           <div className="lg:col-span-2 space-y-4">
             <ZentorLogo size="lg" variant="light" customLogoUrl={storeSettings.logoUrl} />
             <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
-              <strong>Zentor</strong> is Pakistan's premier multi-vendor mega marketplace. Supplying corporate laptops, smartphones, smartwatches, studio audio, and gaming gear at unmatched wholesale & retail rates.
+              <strong>Zentor</strong> is Pakistan's premier multi-vendor mega marketplace. Supplying millions of authentic products across fashion, home & kitchen, beauty, consumer electronics, tech workstations, sports, and daily essentials at unmatched wholesale & retail rates.
             </p>
 
             <div className="pt-2 space-y-2 text-xs">
               <div className="flex items-center gap-2.5 text-slate-300">
                 <PhoneCall className="w-4 h-4 text-amber-400" />
                 <span className="font-bold">WhatsApp / Direct Call:</span>
-                <a href={`https://wa.me/${(storeSettings.whatsappNumber || '+923319060667').replace('+', '')}`} className="text-amber-400 hover:underline">
-                  {storeSettings.whatsappNumber || '+923319060667'}
+                <a href={`https://wa.me/${(storeSettings.whatsappNumber || '+923015973935').replace(/[^0-9]/g, '')}`} className="text-amber-400 hover:underline">
+                  {storeSettings.whatsappNumber || '+923015973935'}
                 </a>
               </div>
               <div className="flex items-center gap-2.5 text-slate-300">
                 <Mail className="w-4 h-4 text-amber-400" />
                 <span className="font-bold">Official Admin Email:</span>
-                <a href={`mailto:${storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'}`} className="text-slate-200 font-mono hover:text-amber-400">
-                  {storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'}
+                <a href={`mailto:${storeSettings.adminEmail || 'zentor.admin@gmail.com'}`} className="text-slate-200 font-mono hover:text-amber-400">
+                  {storeSettings.adminEmail || 'zentor.admin@gmail.com'}
                 </a>
               </div>
             </div>

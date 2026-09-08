@@ -17,7 +17,7 @@ service cloud.firestore {
         (request.auth.token.keys().hasAny(['email']) && (
           request.auth.token.email.lower() == 'zulqarnain.ztoz@gmail.com' ||
           request.auth.token.email.lower() == '369zulqarnain369@gmail.com' ||
-          request.auth.token.email.lower() == 'zzstorebyzul@gmail.com'
+          request.auth.token.email.lower() == 'zentor.admin@gmail.com'
         )) ||
         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'admin')

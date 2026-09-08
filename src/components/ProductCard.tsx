@@ -1,7 +1,8 @@
 import React from 'react';
-import { ShoppingBag, Eye, MessageSquare, Cpu, HardDrive, Battery, ShieldCheck, Heart, GitCompare, Star } from 'lucide-react';
+import { ShoppingBag, Eye, MessageSquare, ShieldCheck, Heart, GitCompare, Star, CheckCircle2 } from 'lucide-react';
 import { Product, StoreSettings } from '../types';
 import { motion } from 'motion/react';
+import { detectProductCategory, getCategoryTechnicalHighlights } from '../utils/categoryOptions';
 
 interface ProductCardProps {
   laptop: Product;
@@ -35,19 +36,22 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     ? Math.round(((laptopMarketPrice - laptopPrice) / laptopMarketPrice) * 100) 
     : 0;
 
-  const whatsappMessage = `Assalam-o-Alaikum Zentor Store, I am interested in: ${laptop.name || 'Product'} (${laptop.brand || ''} - ${laptop.category || ''}). Price: PKR ${laptopPrice.toLocaleString()}. Please confirm stock availability and express delivery.`;
-  const whatsappNumber = storeSettings?.whatsappNumber || '+923319060667';
+  const categoryGroup = detectProductCategory(laptop.category, laptop.subCategory, laptop.name);
+  const highlights = getCategoryTechnicalHighlights(laptop, categoryGroup).slice(0, 2);
+
+  const whatsappMessage = `Assalam-o-Alaikum Zentor Marketplace, I am interested in: ${laptop.name || 'Product'} (${laptop.brand || ''} - ${laptop.category || ''}). Price: PKR ${laptopPrice.toLocaleString()}. Please confirm stock availability and express delivery.`;
+  const whatsappNumber = storeSettings?.whatsappNumber || '+923015973935';
   const whatsappUrl = `https://wa.me/${whatsappNumber.replace('+', '')}?text=${encodeURIComponent(whatsappMessage)}`;
 
   return (
     <motion.div
-      whileHover={{ y: -4 }}
+      whileHover={{ y: -3 }}
       transition={{ duration: 0.2 }}
-      className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col group justify-between relative overflow-hidden"
+      className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs hover:shadow-lg transition-all duration-200 flex flex-col group justify-between relative overflow-hidden text-left"
     >
       <div>
         {/* Top Image Container */}
-        <div className="relative h-48 bg-slate-50 dark:bg-slate-800/80 rounded-xl mb-3.5 flex items-center justify-center overflow-hidden">
+        <div className="relative h-40 sm:h-44 bg-slate-50 dark:bg-slate-800/80 rounded-xl mb-3 flex items-center justify-center overflow-hidden">
           <img 
             src={laptop.images?.[0] || 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?auto=format&fit=crop&w=600&q=80'} 
             alt={laptop.name} 
@@ -169,26 +173,26 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </span>
         </div>
 
-        {/* Key Specs Pills */}
-        <div className="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-2.5 space-y-1 text-[11px] text-slate-600 dark:text-slate-300 mb-3 border border-slate-100 dark:border-slate-800">
-          {laptop.processor && (
-            <div className="flex items-center gap-1.5 truncate">
-              <Cpu className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-              <span className="truncate">{laptop.processor}</span>
+        {/* Dynamic Category Specs Pills */}
+        <div className="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-2 space-y-1 text-[10px] text-slate-600 dark:text-slate-300 mb-2.5 border border-slate-100 dark:border-slate-800">
+          {highlights.map((hl, idx) => (
+            <div key={idx} className="flex items-center justify-between gap-1 text-[10px] truncate">
+              <span className="text-slate-400 text-[9px] font-medium truncate">{hl.label}:</span>
+              <span className="font-bold text-slate-800 dark:text-slate-200 truncate">{hl.value}</span>
+            </div>
+          ))}
+          {highlights.length === 0 && (
+            <div className="flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold truncate">
+              <CheckCircle2 className="w-3 h-3 shrink-0" />
+              <span>Verified Quality Inspected</span>
             </div>
           )}
-          {(laptop.ram || laptop.storage) && (
-            <div className="flex items-center gap-1.5 truncate">
-              <HardDrive className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-              <span>{laptop.ram ? `${laptop.ram} RAM` : ''} {laptop.storage ? `• ${laptop.storage}` : ''}</span>
-            </div>
-          )}
-          {laptop.batteryHealth && (
-            <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
-              <Battery className="w-3.5 h-3.5 shrink-0" />
-              <span>{laptop.batteryHealth} Battery Health</span>
-            </div>
-          )}
+          <div className="flex items-center justify-between pt-0.5 text-[9px] text-slate-500 border-t border-slate-200/50 dark:border-slate-700/50">
+            <span className="flex items-center gap-1 truncate text-emerald-600 dark:text-emerald-400 font-bold">
+              <ShieldCheck className="w-3 h-3 shrink-0" />
+              {laptop.warranty || 'Checking Warranty'}
+            </span>
+          </div>
         </div>
       </div>
 

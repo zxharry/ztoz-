@@ -23,12 +23,14 @@ import {
   Moon,
   ChevronRight,
   Boxes,
-  Store
+  Store,
+  Palette
 } from 'lucide-react';
 import { Product, StoreSettings, CategoryItem } from '../types';
 import { ZentorLogo } from './ZentorLogo';
 import { CATEGORIES } from '../data/initialLaptops';
 import { useAuth, isAuthorizedAdminEmail } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 
 interface HeaderProps {
   cartCount: number;
@@ -82,6 +84,15 @@ export const Header: React.FC<HeaderProps> = ({
   toggleTheme
 }) => {
   const { user, openAuthModal, sellerStore } = useAuth();
+  const { 
+    resolvedMode, 
+    toggleThemeMode, 
+    activeColorTheme, 
+    allColorThemes,
+    colorTheme,
+    setColorTheme,
+    openThemeModal 
+  } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
   const [categoryDropdown, setCategoryDropdown] = useState(false);
@@ -443,27 +454,40 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Action Tools & Cart */}
           <div className="flex items-center gap-2 sm:gap-2.5">
             
-            {/* UI Theme Toggle Button */}
-            {toggleTheme && (
-              <button
-                onClick={toggleTheme}
-                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:text-amber-500 dark:hover:text-amber-400 hover:border-amber-500/50 flex items-center gap-1.5 text-xs font-bold transition-all shadow-2xs cursor-pointer"
-                title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                aria-label="Toggle theme mode"
-              >
-                {theme === 'dark' ? (
-                  <>
-                    <Sun className="w-4 h-4 text-amber-400 shrink-0" />
-                    <span className="hidden xl:inline">Light</span>
-                  </>
-                ) : (
-                  <>
-                    <Moon className="w-4 h-4 text-indigo-500 shrink-0" />
-                    <span className="hidden xl:inline">Dark</span>
-                  </>
-                )}
-              </button>
-            )}
+            {/* Marketplace Color Theme Customizer Button */}
+            <button
+              onClick={openThemeModal}
+              className="hidden sm:flex p-2 sm:px-2.5 sm:py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:text-amber-500 dark:hover:text-amber-400 hover:border-amber-500/50 items-center gap-1.5 text-xs font-bold transition-all shadow-2xs cursor-pointer group"
+              title={`Marketplace Theme: ${activeColorTheme.name} (Click to choose colors)`}
+              aria-label="Customize Marketplace Color Theme"
+            >
+              <span 
+                className="w-3.5 h-3.5 rounded-full border border-white/30 shadow-xs shrink-0 transition-transform group-hover:scale-125"
+                style={{ backgroundColor: activeColorTheme.primaryHex }}
+              />
+              <Palette className="w-4 h-4 text-slate-500 dark:text-slate-400 group-hover:text-amber-500 transition-colors" />
+              <span className="hidden xl:inline text-[11px] font-black">{activeColorTheme.name.split(' ')[0]}</span>
+            </button>
+
+            {/* UI Theme Mode Toggle Button */}
+            <button
+              onClick={toggleThemeMode}
+              className="p-2 sm:px-2.5 sm:py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:text-amber-500 dark:hover:text-amber-400 hover:border-amber-500/50 flex items-center gap-1 text-xs font-bold transition-all shadow-2xs cursor-pointer"
+              title={resolvedMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label="Toggle theme mode"
+            >
+              {resolvedMode === 'dark' ? (
+                <>
+                  <Sun className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span className="hidden xl:inline text-[11px]">Light</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-4 h-4 text-indigo-500 shrink-0" />
+                  <span className="hidden xl:inline text-[11px]">Dark</span>
+                </>
+              )}
+            </button>
 
             {/* Compare Tool Button */}
             {onOpenCompare && (
@@ -1020,6 +1044,67 @@ export const Header: React.FC<HeaderProps> = ({
                 <span className="text-[10px] bg-purple-600 text-white px-2 py-0.5 rounded-md font-black uppercase">Owner</span>
               </button>
             )}
+          </div>
+
+          {/* Mobile Theme & Palette Selector */}
+          <div className="p-3 bg-slate-50 dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-black text-slate-800 dark:text-slate-200">
+                <Palette className="w-3.5 h-3.5 text-amber-500" />
+                <span>Marketplace Color Theme</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  openThemeModal();
+                  setMobileMenuOpen(false);
+                }}
+                className="text-[10px] font-black text-amber-600 dark:text-amber-400 hover:underline"
+              >
+                More &rarr;
+              </button>
+            </div>
+
+            {/* 7 Swatch Dots for instant 1-tap switching */}
+            <div className="flex items-center justify-between gap-1 overflow-x-auto py-1">
+              {allColorThemes.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setColorTheme(t.id)}
+                  className={`relative w-8 h-8 rounded-xl flex items-center justify-center transition-all shrink-0 ${
+                    colorTheme === t.id 
+                      ? 'ring-2 ring-white dark:ring-slate-900 scale-110 shadow-md' 
+                      : 'opacity-80 hover:opacity-100 hover:scale-105'
+                  }`}
+                  style={{ backgroundColor: t.primaryHex }}
+                  title={t.name}
+                >
+                  <span className="text-xs select-none">{t.emoji}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between pt-1 border-t border-slate-200/60 dark:border-slate-800/80 text-[11px]">
+              <span className="text-slate-500 font-medium">Active: <strong style={{ color: activeColorTheme.primaryHex }}>{activeColorTheme.name}</strong></span>
+              <button
+                type="button"
+                onClick={toggleThemeMode}
+                className="font-bold flex items-center gap-1 text-slate-700 dark:text-slate-300 hover:text-amber-500"
+              >
+                {resolvedMode === 'dark' ? (
+                  <>
+                    <Sun className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Light Mode</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>Dark Mode</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs">

@@ -295,7 +295,7 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({
                   </button>
                 )}
                 <a
-                  href={`https://wa.me/923319060667?text=${encodeURIComponent(`Assalam-o-Alaikum Zentor Team, I confirmed my Order #${order.orderId}.`)}`}
+                  href={`https://wa.me/923015973935?text=${encodeURIComponent(`Assalam-o-Alaikum Zentor Team, I confirmed my Order #${order.orderId}.`)}`}
                   target="_blank"
                   rel="noreferrer"
                   className="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-100 font-semibold py-3 px-6 rounded-xl flex items-center justify-center gap-2 border border-slate-600 transition-all"
@@ -348,7 +348,7 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({
 
             <div className="flex justify-center gap-4">
               <a
-                href="https://wa.me/923319060667"
+                href="https://wa.me/923015973935"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-2 text-sm text-emerald-400 hover:text-emerald-300 font-semibold"

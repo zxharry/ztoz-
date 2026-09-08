@@ -286,8 +286,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
                 { id: 'cod', label: 'Cash on Delivery', desc: 'Pay courier on arrival (Open parcel verify)', icon: Truck },
-                { id: 'easypaisa', label: 'EasyPaisa Instant', desc: `${storeSettings.easyPaisaNumber || '0331-9060667'}`, icon: ShieldCheck },
-                { id: 'jazzcash', label: 'JazzCash Instant', desc: `${storeSettings.jazzCashNumber || '0331-9060667'}`, icon: ShieldCheck },
+                { id: 'easypaisa', label: 'EasyPaisa Instant', desc: `${storeSettings.easyPaisaNumber || '0301-5973935'}`, icon: ShieldCheck },
+                { id: 'jazzcash', label: 'JazzCash Instant', desc: `${storeSettings.jazzCashNumber || '0301-5973935'}`, icon: ShieldCheck },
                 { id: 'bank', label: 'Meezan Bank Transfer', desc: `${storeSettings.bankDetails?.accountNumber || '0201-0105829102'}`, icon: Lock }
               ].map((m) => {
                 const Icon = m.icon;
@@ -318,7 +318,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   How to pay via {paymentMethod.toUpperCase()}:
                 </span>
                 <p className="text-slate-600 dark:text-slate-300 text-[11px]">
-                  Please transfer <strong>PKR {grandTotal.toLocaleString()}</strong> to our official account, take a screenshot of the transaction receipt, and attach below or WhatsApp us at <strong>{storeSettings.whatsappNumber || '+923319060667'}</strong>.
+                  Please transfer <strong>PKR {grandTotal.toLocaleString()}</strong> to our official account, take a screenshot of the transaction receipt, and attach below or WhatsApp us at <strong>{storeSettings.whatsappNumber || '+923015973935'}</strong>.
                 </p>
                 <div>
                   <label className="font-bold block text-slate-800 dark:text-slate-200 mb-1">

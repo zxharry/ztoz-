@@ -48,7 +48,7 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ policyType }) => {
           </div>
 
           <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-700 dark:text-amber-300 font-medium">
-            Warranty Claim Process: Simply contact our support team on WhatsApp (+923319060667) with your order number and a brief video explaining the issue. We will arrange return courier pickup or replacement.
+            Warranty Claim Process: Simply contact our support team on WhatsApp (+923015973935) with your order number and a brief video explaining the issue. We will arrange return courier pickup or replacement.
           </div>
         </div>
       )}

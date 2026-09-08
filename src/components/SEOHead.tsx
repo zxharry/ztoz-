@@ -108,7 +108,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
       "description": "Zentor - Pakistan's Premier All-Category Multi-Vendor Mega Marketplace with automated order confirmation, verified vendor network, and nationwide delivery.",
       "contactPoint": {
         "@type": "ContactPoint",
-        "telephone": storeSettings?.contactPhone || "+923319060667",
+        "telephone": storeSettings?.contactPhone || "+923015973935",
         "contactType": "customer service",
         "areaServed": "PK",
         "availableLanguage": ["en", "ur"]

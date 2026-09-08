@@ -171,7 +171,7 @@ export const LiveChatAgent: React.FC<LiveChatAgentProps> = ({
       const errorMessage: ChatMessage = {
         id: `err-${Date.now()}`,
         role: 'assistant',
-        content: `I am having a brief network delay. You can also chat directly with our team on WhatsApp at **${storeSettings.whatsappNumber || '+92 331 9060667'}**.`,
+        content: `I am having a brief network delay. You can also chat directly with our team on WhatsApp at **${storeSettings.whatsappNumber || '+92 301 5973935'}**.`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
       setMessages(prev => [...prev, errorMessage]);
@@ -187,14 +187,14 @@ export const LiveChatAgent: React.FC<LiveChatAgentProps> = ({
       {
         id: `welcome-${Date.now()}`,
         role: 'assistant',
-        content: `Chat history cleared! Welcome back to **${storeSettings.storeName || 'Zentor Marketplace'}**.\n\nAsk me anything about laptops, orders, shipping rates, or selling on Zentor!`,
+        content: `Chat history cleared! Welcome back to **${storeSettings.storeName || 'Zentor Marketplace'}**.\n\nAsk me anything about products, 14 departments, orders, shipping rates, or selling on Zentor!`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       }
     ]);
   };
 
   const sendWhatsAppDirect = (text?: string) => {
-    const cleanPhone = (storeSettings.whatsappNumber || '+923319060667').replace(/[^0-9]/g, '');
+    const cleanPhone = (storeSettings.whatsappNumber || '+923015973935').replace(/[^0-9]/g, '');
     const messageToSend = text || `Assalam-o-Alaikum, I am visiting ${storeSettings.storeName} and need assistance.`;
     const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(messageToSend)}`;
     window.open(url, '_blank');
@@ -260,12 +260,12 @@ export const LiveChatAgent: React.FC<LiveChatAgentProps> = ({
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50">
+    <div className="fixed bottom-20 right-3.5 sm:bottom-6 sm:right-6 z-50">
       {/* Floating Chat Window */}
       {isChatOpen && (
         <div 
           id="zentor-live-chat-window"
-          className="mb-4 w-[94vw] sm:w-[440px] h-[610px] max-h-[85vh] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-6 duration-200"
+          className="mb-3 sm:mb-4 w-[calc(100vw-28px)] max-w-md sm:w-[440px] h-[72vh] sm:h-[610px] max-h-[78vh] sm:max-h-[85vh] bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-6 duration-200"
         >
           {/* Header */}
           <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-amber-950 text-white p-4 flex items-center justify-between border-b border-amber-500/20 shrink-0">
@@ -345,7 +345,7 @@ export const LiveChatAgent: React.FC<LiveChatAgentProps> = ({
             </div>
 
             <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">
-              Helpline: {storeSettings.contactPhone || '03319060667'}
+              Helpline: {storeSettings.contactPhone || '03015973935'}
             </span>
           </div>
 
@@ -584,7 +584,7 @@ export const LiveChatAgent: React.FC<LiveChatAgentProps> = ({
                 className="text-emerald-600 dark:text-emerald-400 font-bold hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <MessageSquare className="w-3 h-3" />
-                WhatsApp Live (+92 331 9060667)
+                WhatsApp Live ({storeSettings.whatsappNumber || '+92 301 5973935'})
               </button>
             </div>
           </div>
@@ -595,7 +595,7 @@ export const LiveChatAgent: React.FC<LiveChatAgentProps> = ({
       <button
         id="zentor-live-chat-trigger-btn"
         onClick={() => setChatOpen(!isChatOpen)}
-        className="group relative bg-gradient-to-r from-amber-500 via-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 p-4 rounded-full shadow-2xl flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 border-2 border-slate-950 cursor-pointer"
+        className="group relative bg-gradient-to-r from-amber-500 via-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 p-3 sm:p-4 rounded-full shadow-2xl flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 border-2 border-slate-950 cursor-pointer"
         aria-label="Open Zentor Live AI Assistant"
       >
         <span className="absolute -top-1.5 -right-1.5 bg-emerald-500 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full border-2 border-slate-950 animate-bounce flex items-center gap-0.5 shadow-sm">
@@ -604,9 +604,9 @@ export const LiveChatAgent: React.FC<LiveChatAgentProps> = ({
         </span>
 
         {isChatOpen ? (
-          <X className="w-7 h-7" />
+          <X className="w-5 h-5 sm:w-7 sm:h-7" />
         ) : (
-          <MessageSquare className="w-7 h-7" />
+          <MessageSquare className="w-5 h-5 sm:w-7 sm:h-7" />
         )}
 
         {/* Hover Tooltip */}

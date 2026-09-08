@@ -188,7 +188,7 @@ export interface Product {
   keyboard?: string;
   batteryHealth?: string;
   batteryBackup?: string;
-  condition: 'Brand New' | 'Fresh Imported' | 'Box Packed' | 'Open Box' | 'Refurbished';
+  condition: 'Brand New' | 'Fresh Imported' | 'Box Packed' | 'Open Box' | 'Refurbished' | string;
   warranty: string;
   sku: string;
   stock: number;
@@ -207,10 +207,19 @@ export interface Product {
   customSpecs?: ProductSpec[];
   rating?: number;
   reviewCount?: number;
-  badge?: 'Hot' | 'Sale' | 'New' | 'Best Seller' | 'Top Rated';
+  badge?: 'Hot' | 'Sale' | 'New' | 'Best Seller' | 'Top Rated' | string;
   flashSale?: boolean;
   isDealOfTheDay?: boolean;
   
+  // Tech Grading & Hardware Health
+  hardwareGrading?: HardwareGrading;
+
+  // Tiered Volume Pricing Matrix
+  volumeTiers?: VolumePricingTier[];
+
+  // Customizable Upgrades (RAM, Storage, Warranty)
+  upgradeOptions?: UpgradeOptions;
+
   // Multi-Vendor Fields
   sellerId?: string;
   storeId?: string;
@@ -219,6 +228,119 @@ export interface Product {
   approvalStatus?: 'approved' | 'pending' | 'rejected';
   createdAt?: string;
   updatedAt?: string;
+
+  // General & Category Variant Fields
+  sizes?: string[];
+  colors?: string[];
+  selectedSize?: string;
+  selectedColor?: string;
+  selectedVariant?: string;
+  material?: string;
+  origin?: string;
+  expiryDate?: string;
+  shelfLife?: string;
+  dimensions?: string;
+  fitType?: string;
+  ptaStatus?: string;
+  volumeOrPack?: string;
+
+  // Universal Product Listing Fields
+  shortDescription?: string;
+  discountType?: 'percentage' | 'fixed';
+  discountValue?: number;
+  lowStockThreshold?: number;
+  availability?: 'In Stock' | 'Low Stock' | 'Out of Stock' | 'Pre-Order' | 'Coming Soon';
+  warrantyType?: 'No Warranty' | 'Seller Warranty' | 'Brand Warranty' | 'International Warranty';
+  warrantyPeriod?: string;
+  returnPolicy?: 'No Returns' | '7 Days' | '14 Days' | '30 Days' | 'Custom';
+  returnConditions?: string;
+  shippingWeight?: string;
+  packageDimensions?: ProductPackageDimensions;
+  shippingMethod?: 'Seller Delivery' | 'Marketplace Delivery' | 'Courier' | 'Pickup';
+  deliveryAvailability?: string;
+  freeShipping?: boolean;
+  searchKeywords?: string[];
+  tags?: string[];
+  seoTitle?: string;
+  seoDescription?: string;
+  slug?: string;
+  visibility?: 'Published' | 'Draft' | 'Hidden';
+  allowReviews?: boolean;
+  allowQuestions?: boolean;
+  attributes?: Record<string, any>;
+  customAttributes?: CustomAttribute[];
+  variations?: ProductVariation[];
+  media?: ProductMedia;
+}
+
+export interface ProductVariation {
+  id: string;
+  name: string;
+  type?: string;
+  options?: Record<string, string>;
+  price?: number;
+  stock?: number;
+  sku?: string;
+  image?: string;
+}
+
+export interface CustomAttribute {
+  id: string;
+  name: string;
+  value: string;
+}
+
+export interface ProductPackageDimensions {
+  length: number;
+  width: number;
+  height: number;
+  unit?: 'cm' | 'inch';
+}
+
+export interface ProductMedia {
+  videoUrl?: string;
+  image360Url?: string;
+  additionalMedia?: string[];
+}
+
+export interface HardwareGrading {
+  grade: 'Grade A+ (Mint 9.9/10)' | 'Grade A (Excellent 9.5/10)' | 'Grade B (Good 8.5/10)' | 'Open Box' | 'Brand New';
+  batteryHealthPercent?: number;
+  cycleCount?: number;
+  qcPassed?: boolean;
+  screenCondition?: string;
+  bodyCondition?: string;
+  thermalPerformance?: string;
+}
+
+export interface VolumePricingTier {
+  minQty: number;
+  discountPercent: number;
+  unitPrice: number;
+}
+
+export interface UpgradeOptionItem {
+  id: string;
+  label: string;
+  additionalPrice: number; // in PKR
+}
+
+export interface UpgradeOptions {
+  ramUpgrades?: UpgradeOptionItem[];
+  storageUpgrades?: UpgradeOptionItem[];
+  warrantyUpgrades?: UpgradeOptionItem[];
+}
+
+export interface SelectedUpgrades {
+  ram?: UpgradeOptionItem;
+  storage?: UpgradeOptionItem;
+  warranty?: UpgradeOptionItem;
+  variant?: { id: string; label: string; additionalPrice: number };
+  size?: string;
+  color?: string;
+  pack?: { id: string; label: string; additionalPrice: number };
+  fit?: string;
+  pta?: { id: string; label: string; additionalPrice: number };
 }
 
 // Backward compatibility alias for existing laptop references
@@ -229,6 +351,10 @@ export interface CartItem {
   product?: Product;
   quantity: number;
   selectedColor?: string;
+  selectedSize?: string;
+  selectedVariant?: string;
+  selectedUpgrades?: SelectedUpgrades;
+  appliedUnitPrice?: number;
 }
 
 export interface CustomerInfo {
@@ -371,6 +497,9 @@ export interface MarketplaceBanner {
   textColor?: string;
   isActive?: boolean;
   active?: boolean;
+  tags?: string[];
+  accentColor?: string;
+  categoryKey?: string;
 }
 
 export interface ProductReview {
@@ -426,6 +555,12 @@ export interface StoreSettings {
   flashSaleEndTime?: string; // ISO date string
   enableDailyEmailReports?: boolean;
   dailyReportTime?: string; // e.g. "23:00"
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpUser?: string;
+  smtpPass?: string;
+  smtpSecure?: boolean;
+  smtpFrom?: string;
 }
 
 export interface EmailLog {
@@ -473,5 +608,60 @@ export interface ChatMessage {
   timestamp: string;
   suggestedProducts?: string[];
   latency?: string;
+}
+
+export interface RFQRequest {
+  id: string;
+  productId: string;
+  productName: string;
+  productImage?: string;
+  storeId?: string;
+  storeName?: string;
+  sellerId?: string;
+  buyerName: string;
+  buyerEmail: string;
+  buyerPhone: string;
+  buyerCompany?: string;
+  quantity: number;
+  targetPricePerUnit: number; // PKR
+  totalOfferedAmount: number;
+  expectedDate?: string;
+  notes?: string;
+  status: 'pending' | 'accepted' | 'countered' | 'rejected' | 'ordered';
+  counterPricePerUnit?: number;
+  counterNotes?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface WarrantyClaim {
+  id: string;
+  orderId?: string;
+  productId?: string;
+  productName: string;
+  serialNumber: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  issueCategory: 'Screen / Display' | 'Battery / Charging' | 'Motherboard / Boot' | 'Keyboard / Trackpad' | 'Heating / Fan' | 'Other Fault';
+  description: string;
+  evidencePhotos?: string[];
+  status: 'submitted' | 'under_review' | 'approved' | 'rejected' | 'replacement_shipped' | 'completed';
+  resolutionNotes?: string;
+  sellerId?: string;
+  storeId?: string;
+  storeName?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface TradeInEstimate {
+  brand: string;
+  processor: string;
+  ram: string;
+  storage: string;
+  condition: 'Like New (Mint)' | 'Minor Scratches' | 'Moderate Wear' | 'Faulty Battery' | 'Screen Flaw';
+  estimatedValueMin: number;
+  estimatedValueMax: number;
 }
 

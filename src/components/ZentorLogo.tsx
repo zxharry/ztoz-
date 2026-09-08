@@ -24,7 +24,7 @@ export const ZentorLogo: React.FC<ZentorLogoProps> = ({
           } object-contain`}
         />
         {showTagline && (
-          <div className="flex flex-col">
+          <div className="hidden sm:flex flex-col">
             <span className="font-black tracking-tight leading-none text-base">
               <span className="text-amber-500 dark:text-amber-400 font-black drop-shadow-[0_0_8px_rgba(245,158,11,0.35)]">Zentor</span>
               <span className="text-slate-900 dark:text-white font-extrabold ml-1">MARKET</span>
@@ -94,7 +94,7 @@ export const ZentorLogo: React.FC<ZentorLogoProps> = ({
           </span>
         </div>
         {showTagline && (
-          <span className="text-[10px] font-bold text-slate-500 dark:text-amber-400/80 uppercase tracking-widest mt-0.5 flex items-center gap-1">
+          <span className="text-[10px] font-bold text-slate-500 dark:text-amber-400/80 uppercase tracking-widest mt-0.5 hidden sm:flex items-center gap-1">
             <span>All-Category Marketplace</span>
           </span>
         )}

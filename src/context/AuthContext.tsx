@@ -59,13 +59,15 @@ interface AuthContextType {
 }
 
 export const ALLOWED_ADMIN_EMAILS = [
+  'zentor.admin@gmail.com',
+  'zzstorebyzul@gmail.com',
   'zulqarnain.ztoz@gmail.com'
 ];
 
 export const isAuthorizedAdminEmail = (email?: string | null): boolean => {
   if (!email) return false;
   const clean = email.trim().toLowerCase();
-  return clean === 'zulqarnain.ztoz@gmail.com';
+  return ALLOWED_ADMIN_EMAILS.includes(clean);
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -198,7 +200,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             headers: { 'Authorization': `Bearer ${storedToken}` }
           });
           const data = await res.json();
-          if (isMounted && data.success && data.user) {
+          if (res.status === 401 || data.code === 'SESSION_EXPIRED_PASSWORD_CHANGED' || data.code === 'SESSION_EXPIRED') {
+            if (isMounted) {
+              setUser(null);
+              setToken(null);
+              setSellerStore(null);
+              setSellerStores([]);
+              localStorage.removeItem(USER_KEY);
+              localStorage.removeItem(TOKEN_KEY);
+            }
+          } else if (isMounted && data.success && data.user) {
             setUser(data.user);
             localStorage.setItem(USER_KEY, JSON.stringify(data.user));
             if (data.store) {
@@ -489,7 +500,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       const data = await res.json();
       if (data.success) {
-        return { success: true, message: data.message || 'Password updated successfully!' };
+        if (data.token) {
+          setToken(data.token);
+          localStorage.setItem(TOKEN_KEY, data.token);
+        }
+        if (data.user) {
+          setUser(data.user);
+          localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+        }
+        return { success: true, message: data.message || 'Password updated successfully! All other sessions were logged out.' };
       } else {
         return { success: false, message: data.message || 'Failed to update password.' };
       }

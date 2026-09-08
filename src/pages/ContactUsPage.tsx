@@ -55,8 +55,8 @@ export const ContactUsPage: React.FC<ContactUsPageProps> = ({ storeSettings }) =
     }
   };
 
-  const whatsappMsg = `Assalam-o-Alaikum Zentor Store Team,\nMy Name: ${formData.name || 'Valued Customer'}\nPhone: ${formData.phone}\nSubject: ${formData.subject}\nMessage: ${formData.message}`;
-  const whatsappUrl = `https://wa.me/${(storeSettings.whatsappNumber || '+923319060667').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(whatsappMsg)}`;
+  const whatsappMsg = `Assalam-o-Alaikum Zentor Marketplace Team,\nMy Name: ${formData.name || 'Valued Customer'}\nPhone: ${formData.phone}\nSubject: ${formData.subject}\nMessage: ${formData.message}`;
+  const whatsappUrl = `https://wa.me/${(storeSettings.whatsappNumber || '+923015973935').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(whatsappMsg)}`;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-12">
@@ -65,9 +65,9 @@ export const ContactUsPage: React.FC<ContactUsPageProps> = ({ storeSettings }) =
         <span className="text-xs font-extrabold text-amber-400 uppercase tracking-widest">
           GET IN TOUCH WITH US
         </span>
-        <h1 className="text-3xl sm:text-5xl font-black tracking-tight">Contact Zentor Store</h1>
+        <h1 className="text-3xl sm:text-5xl font-black tracking-tight">Contact Zentor Marketplace</h1>
         <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto">
-          Have questions about a specific laptop model, live stock photos, or wholesale order? Reach out directly to our team.
+          Have questions about products, vendor onboarding, order tracking, or wholesale pricing? Reach out directly to our customer support desk.
         </p>
       </div>
 
@@ -81,7 +81,7 @@ export const ContactUsPage: React.FC<ContactUsPageProps> = ({ storeSettings }) =
 
             <div className="space-y-4 text-xs">
               <a 
-                href={`https://wa.me/${(storeSettings.whatsappNumber || '+923319060667').replace(/[^0-9]/g, '')}`}
+                href={`https://wa.me/${(storeSettings.whatsappNumber || '+923015973935').replace(/[^0-9]/g, '')}`}
                 target="_blank"
                 rel="noreferrer"
                 className="flex items-start gap-3 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/50 hover:bg-emerald-100/80 transition-colors"
@@ -89,20 +89,20 @@ export const ContactUsPage: React.FC<ContactUsPageProps> = ({ storeSettings }) =
                 <PhoneCall className="w-5 h-5 text-emerald-600 mt-0.5 shrink-0" />
                 <div>
                   <span className="font-bold text-slate-900 dark:text-white block">WhatsApp & Phone Hotline</span>
-                  <span className="text-emerald-700 dark:text-emerald-400 font-extrabold text-sm">{storeSettings.contactPhone || '03319060667'}</span>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Instant live photos & stock availability</p>
+                  <span className="text-emerald-700 dark:text-emerald-400 font-extrabold text-sm">{storeSettings.contactPhone || '03015973935'}</span>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Instant order assistance & customer helpline</p>
                 </div>
               </a>
 
               <a 
-                href={`mailto:${storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'}`}
+                href={`mailto:${storeSettings.adminEmail || 'zentor.admin@gmail.com'}`}
                 className="flex items-start gap-3 p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/50 hover:bg-blue-100/80 transition-colors"
               >
                 <Mail className="w-5 h-5 text-blue-600 mt-0.5 shrink-0" />
                 <div>
                   <span className="font-bold text-slate-900 dark:text-white block">Admin Email Address</span>
-                  <span className="text-blue-700 dark:text-blue-400 font-bold">{storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'}</span>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Corporate, wholesale & formal inquiries</p>
+                  <span className="text-blue-700 dark:text-blue-400 font-bold">{storeSettings.adminEmail || 'zentor.admin@gmail.com'}</span>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Marketplace, seller & customer inquiries</p>
                 </div>
               </a>
 
@@ -144,7 +144,7 @@ export const ContactUsPage: React.FC<ContactUsPageProps> = ({ storeSettings }) =
                 Message Successfully Received!
               </h4>
               <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
-                Thank you, <strong>{formData.name}</strong>. Your enquiry has been saved and dispatched to our sales team at <strong>{storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'}</strong>. We will respond promptly.
+                Thank you, <strong>{formData.name}</strong>. Your enquiry has been saved and dispatched to our sales team at <strong>{storeSettings.adminEmail || 'zentor.admin@gmail.com'}</strong>. We will respond promptly.
               </p>
               <div className="pt-3 flex flex-wrap gap-3 justify-center">
                 <a

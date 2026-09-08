@@ -35,9 +35,19 @@ import {
   Layers,
   Sparkles,
   Star,
-  Copy
+  Copy,
+  Barcode,
+  FileText,
+  Wrench,
+  Bot,
+  Zap,
+  MessageSquare
 } from 'lucide-react';
 import { exportOrdersToExcel } from '../utils/excelExport';
+import { BulkProductUploadModal } from '../components/BulkProductUploadModal';
+import { BarcodeLabelModal } from '../components/BarcodeLabelModal';
+import { exportProductsToExcel } from '../utils/productBulkImport';
+import { UniversalProductListingForm } from '../components/UniversalProductListingForm';
 
 interface SellerDashboardPageProps {
   categories: CategoryItem[];
@@ -95,7 +105,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     refreshAuth 
   } = useAuth();
 
-  const [activeSubTab, setActiveSubTab] = useState<'overview' | 'products' | 'orders' | 'profile' | 'payouts'>('overview');
+  const [activeSubTab, setActiveSubTab] = useState<'overview' | 'products' | 'orders' | 'profile' | 'payouts' | 'rfqs' | 'warranty'>('overview');
   const [storeProducts, setStoreProducts] = useState<Product[]>([]);
   const [storeOrders, setStoreOrders] = useState<Order[]>([]);
   const [payouts, setPayouts] = useState<SellerPayout[]>([]);
@@ -105,6 +115,20 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   const [actionLoading, setActionLoading] = useState<boolean>(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
   const [errorToast, setErrorToast] = useState<string | null>(null);
+
+  // B2B & Operations Features
+  const [barcodeProduct, setBarcodeProduct] = useState<Product | null>(null);
+  const [aiGeneratingSpecs, setAiGeneratingSpecs] = useState(false);
+  const [sellerRfqs, setSellerRfqs] = useState<any[]>([]);
+  const [loadingSellerRfqs, setLoadingSellerRfqs] = useState(false);
+  const [counterModalRfq, setCounterModalRfq] = useState<any | null>(null);
+  const [counterPriceInput, setCounterPriceInput] = useState<number>(0);
+  const [counterNotesInput, setCounterNotesInput] = useState('');
+  const [sellerClaims, setSellerClaims] = useState<any[]>([]);
+  const [loadingSellerClaims, setLoadingSellerClaims] = useState(false);
+  const [claimResolutionModal, setClaimResolutionModal] = useState<any | null>(null);
+  const [claimResolutionStatus, setClaimResolutionStatus] = useState('approved');
+  const [claimResolutionNotes, setClaimResolutionNotes] = useState('');
 
   // Store Switching & Multi-Store Modal
   const [storeDropdownOpen, setStoreDropdownOpen] = useState(false);
@@ -130,6 +154,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
   // Product Modal States
   const [productModalOpen, setProductModalOpen] = useState(false);
+  const [bulkUploadModalOpen, setBulkUploadModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [productFormData, setProductFormData] = useState<Partial<Product>>({
     name: '',
@@ -273,6 +298,22 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       if (payoutData.success && Array.isArray(payoutData.payouts)) {
         setPayouts(payoutData.payouts);
       }
+
+      // 7. Fetch Seller RFQs
+      const rfqData = await safeFetchJson('/api/rfq/seller/requests', {
+        headers: reqHeaders
+      });
+      if (rfqData.success && Array.isArray(rfqData.rfqs)) {
+        setSellerRfqs(rfqData.rfqs);
+      }
+
+      // 8. Fetch Seller Warranty Claims
+      const claimData = await safeFetchJson('/api/warranty/seller/claims', {
+        headers: reqHeaders
+      });
+      if (claimData.success && Array.isArray(claimData.claims)) {
+        setSellerClaims(claimData.claims);
+      }
     } catch (err) {
       console.error('Error fetching seller portal data', err);
     } finally {
@@ -283,6 +324,114 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   useEffect(() => {
     loadSellerData();
   }, [token, activeStoreId]);
+
+  // Operations: AI Specs Auto-Fill
+  const handleAIAutoFill = async () => {
+    if (!productFormData.name?.trim()) {
+      showToast('Please type a model name or title first (e.g. ThinkPad T14 Gen 2)', true);
+      return;
+    }
+    setAiGeneratingSpecs(true);
+    try {
+      const res = await fetch('/api/seller/ai/autofill-product', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: productFormData.name, category: productFormData.category })
+      });
+      const data = await res.json();
+      if (data.success && data.specs) {
+        setProductFormData(prev => ({
+          ...prev,
+          name: data.specs.name || prev.name,
+          brand: data.specs.brand || prev.brand,
+          category: data.specs.category || prev.category,
+          description: data.specs.description || prev.description,
+          price: data.specs.estimatedPricePKR || prev.price,
+          marketPrice: data.specs.estimatedMarketPricePKR || prev.marketPrice,
+          warranty: data.specs.warranty || prev.warranty || '7 Days Replacement Warranty',
+          condition: data.specs.condition || prev.condition || 'Pre-Owned Grade A'
+        }));
+        showToast('Specs auto-filled via Hardware Database & AI!');
+      } else {
+        showToast(data.message || 'Could not auto-fill specs', true);
+      }
+    } catch {
+      showToast('Network error running AI spec generator', true);
+    } finally {
+      setAiGeneratingSpecs(false);
+    }
+  };
+
+  // Operations: Quick Restock
+  const handleQuickRestock = async (productId: string, additionalStock: number) => {
+    try {
+      const res = await fetch(`/api/seller/products/${productId}/restock`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ additionalStock })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(`Stock updated! New inventory: ${data.newStock} units`);
+        setStoreProducts(prev => prev.map(p => p.id === productId ? { ...p, stock: data.newStock } : p));
+      } else {
+        showToast(data.message || 'Failed to update stock', true);
+      }
+    } catch {
+      showToast('Network error updating stock', true);
+    }
+  };
+
+  // Operations: Respond to RFQ
+  const handleRespondRfq = async (rfqId: string, status: 'accepted' | 'rejected' | 'countered', counterPrice?: number, counterNotes?: string) => {
+    try {
+      const res = await fetch(`/api/rfq/${rfqId}/respond`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ status, counterPricePerUnit: counterPrice, counterNotes })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(data.message || 'RFQ updated successfully');
+        setSellerRfqs(prev => prev.map(r => r.id === rfqId ? { ...r, status, counterPricePerUnit: counterPrice, counterNotes } : r));
+        setCounterModalRfq(null);
+      } else {
+        showToast(data.message || 'Failed to update RFQ', true);
+      }
+    } catch {
+      showToast('Network error updating RFQ', true);
+    }
+  };
+
+  // Operations: Update Warranty Claim Status
+  const handleUpdateClaimStatus = async (claimId: string, status: string, resolutionNotes?: string) => {
+    try {
+      const res = await fetch(`/api/warranty/${claimId}/status`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ status, resolutionNotes })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(data.message || 'Warranty claim status updated');
+        setSellerClaims(prev => prev.map(c => c.id === claimId ? { ...c, status, resolutionNotes } : c));
+        setClaimResolutionModal(null);
+      } else {
+        showToast(data.message || 'Failed to update claim', true);
+      }
+    } catch {
+      showToast('Network error updating claim', true);
+    }
+  };
 
   // Handle Switch Store
   const handleSelectStore = (storeId: string) => {
@@ -331,19 +480,24 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   };
 
   // Handle Product Save (Create / Update)
-  const handleSaveProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveProduct = async (formDataOrEvent?: any) => {
+    if (formDataOrEvent && typeof formDataOrEvent.preventDefault === 'function') {
+      formDataOrEvent.preventDefault();
+    }
     if (!token) return;
     setActionLoading(true);
 
     try {
+      const isEvent = formDataOrEvent && typeof formDataOrEvent.preventDefault === 'function';
+      const actualData = isEvent || !formDataOrEvent ? productFormData : formDataOrEvent;
+
       const url = editingProduct 
         ? `/api/seller/products/${editingProduct.id}`
         : '/api/seller/products';
       const method = editingProduct ? 'PUT' : 'POST';
 
       const payload = {
-        ...productFormData,
+        ...actualData,
         storeId: effectiveStoreId || currentStore.id
       };
 
@@ -933,6 +1087,30 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
         </button>
 
         <button
+          onClick={() => setActiveSubTab('rfqs')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition-all whitespace-nowrap cursor-pointer ${
+            activeSubTab === 'rfqs'
+              ? 'bg-amber-500 text-slate-950 shadow-xs'
+              : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <FileText className="w-4 h-4" />
+          <span>B2B RFQ Quotes ({sellerRfqs.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('warranty')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition-all whitespace-nowrap cursor-pointer ${
+            activeSubTab === 'warranty'
+              ? 'bg-amber-500 text-slate-950 shadow-xs'
+              : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <Wrench className="w-4 h-4" />
+          <span>Warranty RMAs ({sellerClaims.length})</span>
+        </button>
+
+        <button
           onClick={() => setActiveSubTab('profile')}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition-all whitespace-nowrap cursor-pointer ${
             activeSubTab === 'profile'
@@ -1079,7 +1257,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       {/* SUB-TAB 2: PRODUCTS */}
       {activeSubTab === 'products' && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
             <div className="relative w-full sm:w-80">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
@@ -1090,32 +1268,57 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs"
               />
             </div>
-            <button
-              onClick={() => {
-                setEditingProduct(null);
-                setProductFormData({
-                  name: '',
-                  brand: '',
-                  model: '',
-                  category: 'Laptops',
-                  condition: 'Brand New',
-                  price: 45000,
-                  marketPrice: 55000,
-                  stock: 5,
-                  sku: `SKU-${Date.now().toString().slice(-5)}`,
-                  warranty: '7 Days Replacement',
-                  description: '',
-                  includes: ['Standard Packaging', 'Warranty Card'],
-                  images: [],
-                  color: 'Black'
-                });
-                setProductModalOpen(true);
-              }}
-              className="w-full sm:w-auto px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-md"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Product</span>
-            </button>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {storeProducts.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => exportProductsToExcel(storeProducts, currentStore.storeName || 'MyStore')}
+                  className="px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors border border-slate-200 dark:border-slate-700 cursor-pointer"
+                  title="Export your current inventory to Excel (.xlsx)"
+                >
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-500" />
+                  <span className="hidden md:inline">Export Excel</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setBulkUploadModalOpen(true)}
+                className="px-3 sm:px-4 py-2 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+                title="Import inventory in bulk using Excel (.xlsx) or CSV format"
+              >
+                <Upload className="w-4 h-4" />
+                <span>Bulk Upload</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setEditingProduct(null);
+                  setProductFormData({
+                    name: '',
+                    brand: '',
+                    model: '',
+                    category: 'Laptops',
+                    condition: 'Brand New',
+                    price: 45000,
+                    marketPrice: 55000,
+                    stock: 5,
+                    sku: `SKU-${Date.now().toString().slice(-5)}`,
+                    warranty: '7 Days Replacement',
+                    description: '',
+                    includes: ['Standard Packaging', 'Warranty Card'],
+                    images: [],
+                    color: 'Black'
+                  });
+                  setProductModalOpen(true);
+                }}
+                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-md cursor-pointer shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Product</span>
+              </button>
+            </div>
           </div>
 
           {filteredProducts.length === 0 ? (
@@ -1123,7 +1326,44 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               <Package className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto" />
               <div className="space-y-1">
                 <h3 className="font-black text-sm text-slate-900 dark:text-white">No products found</h3>
-                <p className="text-xs text-slate-400">Add your first listing to start receiving orders.</p>
+                <p className="text-xs text-slate-400">Add individual products or import your entire catalog at once via CSV / Excel.</p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setBulkUploadModalOpen(true)}
+                  className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>Bulk Import via CSV / Excel</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingProduct(null);
+                    setProductFormData({
+                      name: '',
+                      brand: '',
+                      model: '',
+                      category: 'Laptops',
+                      condition: 'Brand New',
+                      price: 45000,
+                      marketPrice: 55000,
+                      stock: 5,
+                      sku: `SKU-${Date.now().toString().slice(-5)}`,
+                      warranty: '7 Days Replacement',
+                      description: '',
+                      includes: ['Standard Packaging', 'Warranty Card'],
+                      images: [],
+                      color: 'Black'
+                    });
+                    setProductModalOpen(true);
+                  }}
+                  className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add Single Product</span>
+                </button>
               </div>
             </div>
           ) : (
@@ -1149,24 +1389,44 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       </div>
                     </div>
                   </div>
-                  <div className="p-3 pt-0 flex items-center gap-2">
-                    <button
-                      onClick={() => {
-                        setEditingProduct(p);
-                        setProductFormData(p);
-                        setProductModalOpen(true);
-                      }}
-                      className="flex-1 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-[11px] rounded-lg transition-colors flex items-center justify-center gap-1"
-                    >
-                      <Edit2 className="w-3 h-3" />
-                      <span>Edit</span>
-                    </button>
-                    <button
-                      onClick={() => setDeleteConfirmProduct(p)}
-                      className="p-1.5 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                  <div className="p-3 pt-0 space-y-2">
+                    {p.stock <= 3 && (
+                      <button
+                        type="button"
+                        onClick={() => handleQuickRestock(p.id, 5)}
+                        className="w-full py-1 px-2 bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-400 font-black text-[10px] rounded-lg flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <Zap className="w-3 h-3" />
+                        <span>Low Stock: Quick Restock (+5)</span>
+                      </button>
+                    )}
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => {
+                          setEditingProduct(p);
+                          setProductFormData(p);
+                          setProductModalOpen(true);
+                        }}
+                        className="flex-1 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-[11px] rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Edit2 className="w-3 h-3" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBarcodeProduct(p)}
+                        title="Generate Barcode / QC Packaging Label"
+                        className="p-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg transition-colors cursor-pointer"
+                      >
+                        <Barcode className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => setDeleteConfirmProduct(p)}
+                        className="p-1.5 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -1812,6 +2072,218 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
         </form>
       )}
 
+      {/* SUB-TAB 6: B2B RFQs */}
+      {activeSubTab === 'rfqs' && (
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-xs text-xs">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <h3 className="font-black text-sm text-slate-900 dark:text-white">
+                  B2B Bulk Quotations & RFQ Enquiries
+                </h3>
+                <p className="text-slate-400 text-[11px]">
+                  Direct wholesale enquiries from corporate buyers and educational institutions.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => loadSellerData()}
+                className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Refresh Requests</span>
+              </button>
+            </div>
+
+            {sellerRfqs.length === 0 ? (
+              <div className="p-12 text-center text-slate-400 space-y-2">
+                <FileText className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600" />
+                <p className="font-bold">No bulk quotation requests received yet.</p>
+                <p className="text-[11px]">When corporate buyers request custom pricing on your products, they will appear here for negotiation.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {sellerRfqs.map((rfq) => (
+                  <div key={rfq.id} className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-amber-500">#{rfq.id.slice(-6)}</span>
+                          <span className="font-black text-sm text-slate-900 dark:text-white">{rfq.productName}</span>
+                        </div>
+                        <div className="text-slate-400 text-[11px] pt-0.5">
+                          From: <strong className="text-slate-700 dark:text-slate-200">{rfq.buyerName}</strong> ({rfq.companyName || 'Individual'}) • {rfq.city || 'Pakistan'} • {rfq.phone || rfq.email}
+                        </div>
+                      </div>
+                      <span className={`self-start sm:self-auto px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                        rfq.status === 'accepted' ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20' :
+                        rfq.status === 'countered' ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' :
+                        rfq.status === 'rejected' ? 'bg-red-500/10 text-red-500 border border-red-500/20' :
+                        'bg-amber-500/10 text-amber-500 border border-amber-500/20'
+                      }`}>
+                        {rfq.status}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
+                      <div>
+                        <div className="text-[10px] text-slate-400 uppercase font-bold">Requested Qty</div>
+                        <div className="font-black text-slate-900 dark:text-white text-xs">{rfq.quantity} units</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-slate-400 uppercase font-bold">Target Offer / Unit</div>
+                        <div className="font-black text-emerald-500 text-xs">PKR {Number(rfq.targetPricePerUnit || 0).toLocaleString()}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-slate-400 uppercase font-bold">Total Proposed Budget</div>
+                        <div className="font-black text-slate-900 dark:text-white text-xs">
+                          PKR {(Number(rfq.targetPricePerUnit || 0) * Number(rfq.quantity || 1)).toLocaleString()}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-slate-400 uppercase font-bold">Needed By</div>
+                        <div className="font-bold text-slate-900 dark:text-white text-xs">{rfq.requiredDate || 'Urgent'}</div>
+                      </div>
+                    </div>
+
+                    {rfq.notes && (
+                      <div className="text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px]">
+                        <strong className="text-slate-700 dark:text-slate-200">Buyer Notes:</strong> {rfq.notes}
+                      </div>
+                    )}
+
+                    {rfq.counterPricePerUnit && (
+                      <div className="text-blue-500 dark:text-blue-400 bg-blue-500/10 p-2.5 rounded-xl border border-blue-500/20 text-[11px]">
+                        <strong>Your Counter Offer:</strong> PKR {Number(rfq.counterPricePerUnit).toLocaleString()} / unit
+                        {rfq.counterNotes && <span> — {rfq.counterNotes}</span>}
+                      </div>
+                    )}
+
+                    {rfq.status !== 'accepted' && rfq.status !== 'rejected' && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => handleRespondRfq(rfq.id, 'accepted')}
+                          className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Accept Target Price</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCounterModalRfq(rfq);
+                            setCounterPriceInput(rfq.counterPricePerUnit || rfq.targetPricePerUnit || 0);
+                            setCounterNotesInput(rfq.counterNotes || '');
+                          }}
+                          className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                          <span>Send Counter Offer</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRespondRfq(rfq.id, 'rejected')}
+                          className="px-3.5 py-2 bg-slate-200 dark:bg-slate-700 hover:bg-red-500 hover:text-white text-slate-700 dark:text-slate-200 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                        >
+                          <span>Decline</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 7: WARRANTY RMAs */}
+      {activeSubTab === 'warranty' && (
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-xs text-xs">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <h3 className="font-black text-sm text-slate-900 dark:text-white">
+                  Warranty & RMA Claim Management
+                </h3>
+                <p className="text-slate-400 text-[11px]">
+                  Manage 7-day checking warranties, replacement dispatches, and diagnostic claims.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => loadSellerData()}
+                className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Refresh Claims</span>
+              </button>
+            </div>
+
+            {sellerClaims.length === 0 ? (
+              <div className="p-12 text-center text-slate-400 space-y-2">
+                <Wrench className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600" />
+                <p className="font-bold">No warranty or RMA claims on file.</p>
+                <p className="text-[11px]">Customer claims for hardware diagnostics or replacements will be tracked here.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {sellerClaims.map((claim) => (
+                  <div key={claim.id} className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-amber-500">RMA #{claim.id.slice(-6)}</span>
+                          <span className="font-black text-sm text-slate-900 dark:text-white">{claim.productName || 'Hardware Unit'}</span>
+                        </div>
+                        <div className="text-slate-400 text-[11px] pt-0.5">
+                          Customer: <strong className="text-slate-700 dark:text-slate-200">{claim.customerName || 'Customer'}</strong> • Order Ref: <span className="font-mono font-bold">#{claim.orderId?.slice(-8)}</span> • Serial/SKU: <span className="font-mono">{claim.serialNumber || 'N/A'}</span>
+                        </div>
+                      </div>
+                      <span className={`self-start sm:self-auto px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                        claim.status === 'completed' ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20' :
+                        claim.status === 'approved' ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' :
+                        claim.status === 'under_review' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
+                        'bg-slate-500/10 text-slate-500 border border-slate-500/20'
+                      }`}>
+                        {claim.status?.replace('_', ' ')}
+                      </span>
+                    </div>
+
+                    <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
+                      <div className="text-[10px] font-bold text-slate-400 uppercase">Issue Category: <span className="text-slate-900 dark:text-white font-black">{claim.issueCategory}</span></div>
+                      <p className="text-slate-700 dark:text-slate-300 text-xs">{claim.issueDescription}</p>
+                    </div>
+
+                    {claim.resolutionNotes && (
+                      <div className="text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 p-2.5 rounded-xl border border-emerald-500/20 text-[11px]">
+                        <strong>Resolution / Dispatch Notes:</strong> {claim.resolutionNotes}
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setClaimResolutionModal(claim);
+                          setClaimResolutionStatus(claim.status || 'under_review');
+                          setClaimResolutionNotes(claim.resolutionNotes || '');
+                        }}
+                        className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Wrench className="w-3.5 h-3.5" />
+                        <span>Update RMA Status & Notes</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* MODAL: OPEN ADDITIONAL STORE */}
       {openStoreModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -1969,164 +2441,20 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
         </div>
       )}
 
-      {/* MODAL: ADD / EDIT PRODUCT */}
+      {/* MODAL: UNIVERSAL MULTI-CATEGORY PRODUCT LISTING */}
       {productModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-5 shadow-2xl border border-slate-200 dark:border-slate-800 text-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="font-black text-base text-slate-900 dark:text-white">
-                {editingProduct ? 'Edit Product' : 'Add New Marketplace Product'}
-              </h3>
-              <button onClick={() => setProductModalOpen(false)} className="text-slate-400 hover:text-white cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveProduct} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="font-bold block mb-1">Product Title *</label>
-                  <input
-                    type="text"
-                    required
-                    value={productFormData.name || ''}
-                    onChange={(e) => setProductFormData({ ...productFormData, name: e.target.value })}
-                    placeholder="e.g. Dell XPS 15 9520 Core i7 12th Gen"
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold block mb-1">Category / Department *</label>
-                  <select
-                    value={productFormData.category || 'Laptops'}
-                    onChange={(e) => setProductFormData({ ...productFormData, category: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white"
-                  >
-                    {categories.map(c => (
-                      <option key={c.id} value={c.name}>{c.name}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="font-bold block mb-1">Brand *</label>
-                  <input
-                    type="text"
-                    required
-                    value={productFormData.brand || ''}
-                    onChange={(e) => setProductFormData({ ...productFormData, brand: e.target.value })}
-                    placeholder="e.g. Dell, Apple, HP"
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold block mb-1">Price (PKR) *</label>
-                  <input
-                    type="number"
-                    required
-                    value={productFormData.price || ''}
-                    onChange={(e) => setProductFormData({ ...productFormData, price: Number(e.target.value) })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold block mb-1">Stock Quantity *</label>
-                  <input
-                    type="number"
-                    required
-                    value={productFormData.stock || 1}
-                    onChange={(e) => setProductFormData({ ...productFormData, stock: Number(e.target.value) })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="font-bold block mb-1">Product Description</label>
-                <textarea
-                  rows={3}
-                  value={productFormData.description || ''}
-                  onChange={(e) => setProductFormData({ ...productFormData, description: e.target.value })}
-                  placeholder="Full specifications, processor, RAM, storage, and warranty condition..."
-                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              {/* Product Images */}
-              <div>
-                <label className="font-bold block mb-1">Product Images</label>
-                <div className="flex items-center gap-3">
-                  <label className="px-3 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl cursor-pointer flex items-center gap-1.5">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Upload Photo</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => e.target.files?.[0] && handleFileUpload(e.target.files[0], 'product')}
-                    />
-                  </label>
-                  <input
-                    type="url"
-                    placeholder="Or paste direct image URL and press Enter"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        const val = (e.target as HTMLInputElement).value;
-                        if (val) {
-                          setProductFormData(prev => ({ ...prev, images: [...(prev.images || []), val] }));
-                          (e.target as HTMLInputElement).value = '';
-                        }
-                      }
-                    }}
-                    className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-[11px]"
-                  />
-                </div>
-
-                {/* Images list */}
-                {productFormData.images && productFormData.images.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    {productFormData.images.map((img, idx) => (
-                      <div key={idx} className="relative group">
-                        <img src={img} alt="preview" className="w-14 h-14 object-cover rounded-xl border border-slate-300 dark:border-slate-700" />
-                        <button
-                          type="button"
-                          onClick={() => setProductFormData(prev => ({
-                            ...prev,
-                            images: prev.images?.filter((_, i) => i !== idx)
-                          }))}
-                          className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-0.5"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setProductModalOpen(false)}
-                  className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-xl cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={actionLoading}
-                  className="flex-1 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl shadow-md cursor-pointer disabled:opacity-50"
-                >
-                  {actionLoading ? 'Saving...' : (editingProduct ? 'Save Changes' : 'Publish Product')}
-                </button>
-              </div>
-            </form>
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm overflow-y-auto p-2 sm:p-6 flex items-start justify-center">
+          <div className="w-full max-w-6xl my-2 sm:my-6">
+            <UniversalProductListingForm
+              initialData={editingProduct}
+              onSave={handleSaveProduct}
+              onCancel={() => {
+                setProductModalOpen(false);
+                setEditingProduct(null);
+              }}
+              storeName={currentStore?.storeName}
+              isSaving={actionLoading}
+            />
           </div>
         </div>
       )}
@@ -2288,6 +2616,139 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 className="flex-1 py-2.5 bg-red-600 text-white font-black rounded-xl shadow-md cursor-pointer"
               >
                 Delete Product
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* BULK PRODUCT UPLOAD MODAL (CSV / EXCEL) */}
+      <BulkProductUploadModal
+        isOpen={bulkUploadModalOpen}
+        onClose={() => setBulkUploadModalOpen(false)}
+        token={token}
+        storeId={currentStore.id}
+        storeName={currentStore.storeName || 'My Store'}
+        currentProducts={storeProducts}
+        onProductsImported={(importedProducts) => {
+          setStoreProducts(prev => [...importedProducts, ...prev]);
+          showToast(`Successfully imported ${importedProducts.length} products to your catalog!`);
+          loadSellerData();
+        }}
+      />
+
+      {/* BARCODE & QC PACKAGING LABEL MODAL */}
+      {barcodeProduct && (
+        <BarcodeLabelModal
+          isOpen={!!barcodeProduct}
+          onClose={() => setBarcodeProduct(null)}
+          product={barcodeProduct}
+        />
+      )}
+
+      {/* COUNTER OFFER MODAL */}
+      {counterModalRfq && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200 dark:border-slate-800 text-xs">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="font-black text-sm text-slate-900 dark:text-white">
+                Send Counter Offer — #{counterModalRfq.id.slice(-6)}
+              </h3>
+              <button onClick={() => setCounterModalRfq(null)} className="text-slate-400 hover:text-white cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div>
+              <p className="text-slate-500 mb-2">
+                Buyer requested <strong>{counterModalRfq.quantity} units</strong> at PKR {Number(counterModalRfq.targetPricePerUnit).toLocaleString()}/unit.
+              </p>
+              <label className="font-bold block mb-1">Your Counter Price (PKR / Unit) *</label>
+              <input
+                type="number"
+                value={counterPriceInput}
+                onChange={(e) => setCounterPriceInput(Number(e.target.value))}
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-black text-slate-900 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="font-bold block mb-1">Terms or Notes (Optional)</label>
+              <textarea
+                rows={3}
+                value={counterNotesInput}
+                onChange={(e) => setCounterNotesInput(e.target.value)}
+                placeholder="e.g. Price includes 1-year replacement warranty and free delivery to Karachi warehouse."
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white"
+              />
+            </div>
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setCounterModalRfq(null)}
+                className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-800 font-bold rounded-xl text-slate-700 dark:text-slate-300 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleRespondRfq(counterModalRfq.id, 'countered', counterPriceInput, counterNotesInput)}
+                className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-black rounded-xl cursor-pointer transition-colors shadow-xs"
+              >
+                Submit Counter Offer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CLAIM RESOLUTION MODAL */}
+      {claimResolutionModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200 dark:border-slate-800 text-xs">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="font-black text-sm text-slate-900 dark:text-white">
+                Update RMA Status — #{claimResolutionModal.id.slice(-6)}
+              </h3>
+              <button onClick={() => setClaimResolutionModal(null)} className="text-slate-400 hover:text-white cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div>
+              <label className="font-bold block mb-1">RMA Claim Status</label>
+              <select
+                value={claimResolutionStatus}
+                onChange={(e) => setClaimResolutionStatus(e.target.value)}
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-slate-900 dark:text-white font-bold"
+              >
+                <option value="under_review">Under Review / Diagnostics</option>
+                <option value="approved">Approved for Replacement / Repair</option>
+                <option value="completed">Completed & Dispatched</option>
+                <option value="rejected">Declined / Out of Warranty Scope</option>
+              </select>
+            </div>
+            <div>
+              <label className="font-bold block mb-1">Resolution & Courier Tracking Notes</label>
+              <textarea
+                rows={3}
+                value={claimResolutionNotes}
+                onChange={(e) => setClaimResolutionNotes(e.target.value)}
+                placeholder="e.g. Unit received, motherboard inspected and swapped. Replacement dispatched via Trax #TRX-998822."
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white"
+              />
+            </div>
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setClaimResolutionModal(null)}
+                className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-800 font-bold rounded-xl text-slate-700 dark:text-slate-300 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleUpdateClaimStatus(claimResolutionModal.id, claimResolutionStatus, claimResolutionNotes)}
+                className="flex-1 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl cursor-pointer transition-colors shadow-xs"
+              >
+                Save Resolution
               </button>
             </div>
           </div>

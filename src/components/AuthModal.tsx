@@ -734,7 +734,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccessNavigate }) => {
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0331 9060667"
+                  placeholder="0301 5973935"
                   className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl pl-9 pr-3 py-2.5 font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-amber-500"
                 />
               </div>

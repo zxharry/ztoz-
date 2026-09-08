@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { LiveChatAgent } from './components/LiveChatAgent';
 import { SEOHead } from './components/SEOHead';
 import { AuthModal } from './components/AuthModal';
@@ -11,6 +13,7 @@ import { ProductCompareModal } from './components/ProductCompareModal';
 import { QuickViewModal } from './components/QuickViewModal';
 import { WishlistDrawer } from './components/WishlistDrawer';
 import { ReviewModal } from './components/ReviewModal';
+import { ThemeCustomizerModal } from './components/ThemeCustomizerModal';
 
 // Pages
 import { HomePage } from './pages/HomePage';
@@ -35,14 +38,10 @@ import { Product, CartItem, Order, StoreSettings, CategoryItem, MarketplaceBanne
 import { INITIAL_LAPTOPS, INITIAL_STORE_SETTINGS as DEFAULT_STORE_SETTINGS, CATEGORIES } from './data/initialLaptops';
 
 function MainMarketplaceApp() {
-  const { user } = useAuth();
+  const { user, openAuthModal } = useAuth();
+  const { resolvedMode, toggleThemeMode } = useTheme();
 
   const [activeTab, setActiveTab] = useState<string>('home');
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    const saved = localStorage.getItem('zentor_theme');
-    if (saved === 'light' || saved === 'dark') return saved;
-    return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-  });
 
   const [laptops, setLaptops] = useState<Product[]>(INITIAL_LAPTOPS);
   const [categories, setCategories] = useState<CategoryItem[]>(CATEGORIES);
@@ -58,21 +57,6 @@ function MainMarketplaceApp() {
   const [discountCode, setDiscountCode] = useState<string>('');
   const [selectedCity, setSelectedCity] = useState<string>('Lahore');
   const [selectedStoreSlug, setSelectedStoreSlug] = useState<string>('');
-
-  // Apply theme class to document root
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    localStorage.setItem('zentor_theme', theme);
-  }, [theme]);
-
-  const toggleTheme = () => {
-    setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
-  };
 
   // Marketplace Features State
   const [wishlist, setWishlist] = useState<Product[]>([]);
@@ -388,12 +372,12 @@ function MainMarketplaceApp() {
         wishlistCount={wishlist.length}
         onOpenWishlist={() => setWishlistOpen(true)}
         onOpenLiveChat={() => setLiveChatOpen(true)}
-        theme={theme}
-        toggleTheme={toggleTheme}
+        theme={resolvedMode}
+        toggleTheme={toggleThemeMode}
       />
 
       {/* Main View Router */}
-      <main className="flex-1">
+      <main className="flex-1 pb-16 md:pb-0">
         {activeTab === 'home' && (
           <HomePage
             laptops={laptops}
@@ -636,6 +620,7 @@ function MainMarketplaceApp() {
           }}
           isWishlisted={wishlist.some(p => p.id === quickViewProduct.id)}
           onToggleWishlist={handleToggleWishlist}
+          storeSettings={storeSettings}
         />
       )}
 
@@ -656,6 +641,9 @@ function MainMarketplaceApp() {
         />
       )}
 
+      {/* Marketplace Appearance & Color Theme Customizer */}
+      <ThemeCustomizerModal />
+
       {/* Floating 24/7 AI Live Chat Agent */}
       <LiveChatAgent 
         storeSettings={storeSettings} 
@@ -666,6 +654,15 @@ function MainMarketplaceApp() {
         setActiveTab={setActiveTab}
         isOpen={liveChatOpen}
         onToggleOpen={setLiveChatOpen}
+      />
+
+      {/* Mobile Bottom Navigation Bar */}
+      <MobileBottomNav 
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        cartCount={cartCount}
+        user={user}
+        openAuthModal={openAuthModal}
       />
 
       {/* Persistent Global Footer */}
@@ -680,9 +677,11 @@ function MainMarketplaceApp() {
 
 export function App() {
   return (
-    <AuthProvider>
-      <MainMarketplaceApp />
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <MainMarketplaceApp />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

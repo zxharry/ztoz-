@@ -24,3 +24,167 @@
   }
 }
 
+/* ==========================================================================
+   Marketplace Multi-Color Themes
+   ========================================================================== */
+
+:root,
+html[data-color-theme="amber"] {
+  --theme-primary: #f59e0b;
+  --theme-primary-hover: #d97706;
+  --theme-primary-light: #fef3c7;
+  --theme-primary-dark: #b45309;
+  --theme-primary-muted: rgba(245, 158, 11, 0.15);
+  --theme-primary-glow: rgba(245, 158, 11, 0.35);
+  --theme-text-accent: #d97706;
+  --theme-text-accent-dark: #fbbf24;
+  --theme-border: #f59e0b;
+  --theme-ring: rgba(245, 158, 11, 0.4);
+}
+
+html[data-color-theme="emerald"] {
+  --theme-primary: #10b981;
+  --theme-primary-hover: #059669;
+  --theme-primary-light: #d1fae5;
+  --theme-primary-dark: #047857;
+  --theme-primary-muted: rgba(16, 185, 129, 0.15);
+  --theme-primary-glow: rgba(16, 185, 129, 0.35);
+  --theme-text-accent: #059669;
+  --theme-text-accent-dark: #34d399;
+  --theme-border: #10b981;
+  --theme-ring: rgba(16, 185, 129, 0.4);
+}
+
+html[data-color-theme="sapphire"] {
+  --theme-primary: #3b82f6;
+  --theme-primary-hover: #2563eb;
+  --theme-primary-light: #dbeafe;
+  --theme-primary-dark: #1d4ed8;
+  --theme-primary-muted: rgba(59, 130, 246, 0.15);
+  --theme-primary-glow: rgba(59, 130, 246, 0.35);
+  --theme-text-accent: #2563eb;
+  --theme-text-accent-dark: #60a5fa;
+  --theme-border: #3b82f6;
+  --theme-ring: rgba(59, 130, 246, 0.4);
+}
+
+html[data-color-theme="ruby"] {
+  --theme-primary: #f43f5e;
+  --theme-primary-hover: #e11d48;
+  --theme-primary-light: #ffe4e6;
+  --theme-primary-dark: #be123c;
+  --theme-primary-muted: rgba(244, 63, 94, 0.15);
+  --theme-primary-glow: rgba(244, 63, 94, 0.35);
+  --theme-text-accent: #e11d48;
+  --theme-text-accent-dark: #fb7185;
+  --theme-border: #f43f5e;
+  --theme-ring: rgba(244, 63, 94, 0.4);
+}
+
+html[data-color-theme="amethyst"] {
+  --theme-primary: #8b5cf6;
+  --theme-primary-hover: #7c3aed;
+  --theme-primary-light: #ede9fe;
+  --theme-primary-dark: #6d28d9;
+  --theme-primary-muted: rgba(139, 92, 246, 0.15);
+  --theme-primary-glow: rgba(139, 92, 246, 0.35);
+  --theme-text-accent: #7c3aed;
+  --theme-text-accent-dark: #a78bfa;
+  --theme-border: #8b5cf6;
+  --theme-ring: rgba(139, 92, 246, 0.4);
+}
+
+html[data-color-theme="cyan"] {
+  --theme-primary: #06b6d4;
+  --theme-primary-hover: #0891b2;
+  --theme-primary-light: #cffafe;
+  --theme-primary-dark: #0e7490;
+  --theme-primary-muted: rgba(6, 182, 212, 0.15);
+  --theme-primary-glow: rgba(6, 182, 212, 0.35);
+  --theme-text-accent: #0891b2;
+  --theme-text-accent-dark: #22d3ee;
+  --theme-border: #06b6d4;
+  --theme-ring: rgba(6, 182, 212, 0.4);
+}
+
+html[data-color-theme="rose"] {
+  --theme-primary: #f97316;
+  --theme-primary-hover: #ea580c;
+  --theme-primary-light: #ffedd5;
+  --theme-primary-dark: #c2410c;
+  --theme-primary-muted: rgba(249, 115, 22, 0.15);
+  --theme-primary-glow: rgba(249, 115, 22, 0.35);
+  --theme-text-accent: #ea580c;
+  --theme-text-accent-dark: #fb923c;
+  --theme-border: #f97316;
+  --theme-ring: rgba(249, 115, 22, 0.4);
+}
+
+/* Dynamic Accent Overrides across entire Marketplace */
+html[data-color-theme]:not([data-color-theme="amber"]) .bg-amber-500,
+html[data-color-theme]:not([data-color-theme="amber"]) .bg-amber-600,
+html[data-color-theme]:not([data-color-theme="amber"]) .dark\:bg-amber-500,
+html[data-color-theme]:not([data-color-theme="amber"]) .dark\:bg-amber-600 {
+  background-color: var(--theme-primary) !important;
+}
+
+html[data-color-theme]:not([data-color-theme="amber"]) .hover\:bg-amber-500:hover,
+html[data-color-theme]:not([data-color-theme="amber"]) .hover\:bg-amber-600:hover,
+html[data-color-theme]:not([data-color-theme="amber"]) .dark\:hover\:bg-amber-500:hover,
+html[data-color-theme]:not([data-color-theme="amber"]) .dark\:hover\:bg-amber-600:hover {
+  background-color: var(--theme-primary-hover) !important;
+}
+
+html[data-color-theme]:not([data-color-theme="amber"]) .text-amber-500,
+html[data-color-theme]:not([data-color-theme="amber"]) .text-amber-600,
+html[data-color-theme]:not([data-color-theme="amber"]) .hover\:text-amber-500:hover,
+html[data-color-theme]:not([data-color-theme="amber"]) .hover\:text-amber-600:hover,
+html[data-color-theme]:not([data-color-theme="amber"]) .group-hover\:text-amber-500,
+html[data-color-theme]:not([data-color-theme="amber"]) .group-hover\:text-amber-600 {
+  color: var(--theme-text-accent) !important;
+}
+
+html.dark[data-color-theme]:not([data-color-theme="amber"]) .text-amber-500,
+html.dark[data-color-theme]:not([data-color-theme="amber"]) .text-amber-400,
+html.dark[data-color-theme]:not([data-color-theme="amber"]) .dark\:text-amber-400,
+html.dark[data-color-theme]:not([data-color-theme="amber"]) .dark\:text-amber-300,
+html.dark[data-color-theme]:not([data-color-theme="amber"]) .group-hover\:text-amber-400,
+html.dark[data-color-theme]:not([data-color-theme="amber"]) .dark\:group-hover\:text-amber-400 {
+  color: var(--theme-text-accent-dark) !important;
+}
+
+html[data-color-theme]:not([data-color-theme="amber"]) .border-amber-500,
+html[data-color-theme]:not([data-color-theme="amber"]) .border-amber-400,
+html[data-color-theme]:not([data-color-theme="amber"]) .dark\:border-amber-500,
+html[data-color-theme]:not([data-color-theme="amber"]) .focus\:border-amber-500:focus {
+  border-color: var(--theme-border) !important;
+}
+
+html[data-color-theme]:not([data-color-theme="amber"]) .border-amber-500\/50,
+html[data-color-theme]:not([data-color-theme="amber"]) .border-amber-500\/40,
+html[data-color-theme]:not([data-color-theme="amber"]) .border-amber-500\/30,
+html[data-color-theme]:not([data-color-theme="amber"]) .border-amber-500\/20 {
+  border-color: var(--theme-primary-glow) !important;
+}
+
+html[data-color-theme]:not([data-color-theme="amber"]) .bg-amber-500\/10,
+html[data-color-theme]:not([data-color-theme="amber"]) .bg-amber-500\/20,
+html[data-color-theme]:not([data-color-theme="amber"]) .dark\:bg-amber-500\/10,
+html[data-color-theme]:not([data-color-theme="amber"]) .dark\:bg-amber-500\/20 {
+  background-color: var(--theme-primary-muted) !important;
+}
+
+html[data-color-theme]:not([data-color-theme="amber"]) .fill-amber-500,
+html[data-color-theme]:not([data-color-theme="amber"]) .fill-amber-400 {
+  fill: var(--theme-primary) !important;
+}
+
+html[data-color-theme]:not([data-color-theme="amber"]) .focus\:ring-amber-500:focus,
+html[data-color-theme]:not([data-color-theme="amber"]) .ring-amber-500 {
+  --tw-ring-color: var(--theme-ring) !important;
+}
+
+html[data-color-theme]:not([data-color-theme="amber"]) .accent-amber-500 {
+  accent-color: var(--theme-primary) !important;
+}
+

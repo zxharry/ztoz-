@@ -10,6 +10,7 @@ import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { INITIAL_LAPTOPS, CATEGORIES as INITIAL_CATEGORIES } from './src/data/initialLaptops.js';
+import { CATEGORY_CATALOG } from './src/data/categoryCatalog.js';
 
 const app = express();
 const PORT = 3000;
@@ -81,32 +82,47 @@ function getGenAI(): GoogleGenAI | null {
 
 app.use(express.json({ limit: '15mb' }));
 
+// Resolve Admin & SMTP email defaults (migrating legacy zzstorebyzul@gmail.com -> zentor.admin@gmail.com)
+const initialAdminEmail = (process.env.ADMIN_NOTIFICATION_EMAIL && process.env.ADMIN_NOTIFICATION_EMAIL !== 'zzstorebyzul@gmail.com')
+  ? process.env.ADMIN_NOTIFICATION_EMAIL
+  : 'zentor.admin@gmail.com';
+
+const initialSmtpUser = (process.env.SMTP_USER && process.env.SMTP_USER !== 'zzstorebyzul@gmail.com')
+  ? process.env.SMTP_USER
+  : 'zentor.admin@gmail.com';
+
+const initialSmtpFrom = (process.env.SMTP_FROM && !process.env.SMTP_FROM.includes('zzstorebyzul@gmail.com'))
+  ? process.env.SMTP_FROM
+  : '"Zentor Mega Marketplace" <zentor.admin@gmail.com>';
+
+const initialSmtpPort = Number(process.env.SMTP_PORT) || 465;
+
 // Initial Store Settings for Zentor Marketplace
 let storeSettings: any = {
   storeName: 'Zentor',
-  tagline: "Pakistan's Premier All-Category Multi-Vendor Marketplace",
+  tagline: "Pakistan's Premier All-Things Multi-Vendor Marketplace",
   logoUrl: '',
-  contactPhone: '03319060667',
-  whatsappNumber: '+923319060667',
-  adminEmail: process.env.ADMIN_NOTIFICATION_EMAIL || 'zulqarnain.ztoz@gmail.com',
+  contactPhone: '03015973935',
+  whatsappNumber: '+923015973935',
+  adminEmail: initialAdminEmail,
   defaultShippingFee: 300,
-  announcementText: '⚡ Zentor Mega Sale • Electronics, Fashion, Home, Beauty & Tech • COD Nationwide Delivery',
-  easyPaisaNumber: '03319060667',
-  jazzCashNumber: '03319060667',
+  announcementText: '⚡ Zentor Mega Marketplace • Fashion, Electronics, Home, Beauty & Living • COD Nationwide Delivery',
+  easyPaisaNumber: '03015973935',
+  jazzCashNumber: '03015973935',
   bankName: 'Meezan Bank Ltd',
   bankAccountNumber: '02010108928374',
   bankAccountTitle: 'ZENTOR MARKETPLACE PK',
   flashSaleActive: true,
-  flashSaleTitle: 'Zentor 24-Hour Mega Tech Flash Sale',
+  flashSaleTitle: 'Zentor 24-Hour Mega Department Flash Sale',
   flashSaleEndTime: new Date(Date.now() + 86400000 * 2).toISOString(),
   enableDailyEmailReports: true,
   dailyReportTime: '23:00',
-  smtpHost: '',
-  smtpUser: '',
-  smtpPass: '',
-  smtpPort: 587,
-  smtpSecure: false,
-  smtpFrom: '',
+  smtpHost: process.env.SMTP_HOST || 'smtp.gmail.com',
+  smtpUser: initialSmtpUser,
+  smtpPass: 'xjnenfpldvctytfw',
+  smtpPort: 465,
+  smtpSecure: true,
+  smtpFrom: initialSmtpFrom,
   cityShippingRates: {
     'Lahore': 200,
     'Karachi': 350,
@@ -127,34 +143,222 @@ let storeSettings: any = {
 };
 
 // Initial in-memory cache synchronized with Firestore
-let categories: any[] = INITIAL_CATEGORIES || [];
+let categories: any[] = (CATEGORY_CATALOG && CATEGORY_CATALOG.length > 0)
+  ? CATEGORY_CATALOG.map(c => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+      iconName: c.iconName,
+      itemCount: 25,
+      filterKey: 'category',
+      filterValue: c.name,
+      description: c.description,
+      subcategories: c.subcategories,
+      allowedConditions: c.allowedConditions,
+      attributes: c.attributes,
+      suggestedVariations: c.suggestedVariations
+    }))
+  : (INITIAL_CATEGORIES || []);
 let products: any[] = INITIAL_LAPTOPS || [];
 let orders: any[] = [];
 let enquiries: any[] = [];
+let rfqs: any[] = [];
+let warrantyClaims: any[] = [];
 let banners: any[] = [
   {
-    id: 'ban-1',
-    title: 'Top Tier Imported Business & Gaming Laptops',
-    subtitle: '100% Inspected Grade A+ Laptops with 7-Day Guarantee and Checking Warranty',
-    badge: 'Fresh Stock 2026',
-    ctaText: 'Explore Laptops',
-    linkCategory: 'Electronics',
-    imageUrl: 'https://images.unsplash.com/photo-1593642632823-8f785ba67e45?auto=format&fit=crop&w=1200&q=80',
-    bgColor: '#0f172a',
-    textColor: '#ffffff',
-    isActive: true
+    id: 'ban-all',
+    title: "Pakistan's Premier All-Things Mega Marketplace",
+    subtitle: 'Shop over 14 departments — Fashion, Home & Living, Beauty, Tech, Groceries & Auto with fast Cash on Delivery nationwide',
+    badge: 'MEGA MARKETPLACE 2026',
+    ctaText: 'Explore All Departments',
+    linkCategory: 'all',
+    imageUrl: 'https://images.unsplash.com/photo-1472851294608-062f824d29cc?auto=format&fit=crop&w=1400&q=80',
+    bgColor: 'from-slate-950 via-slate-900 to-amber-950',
+    textColor: 'text-white',
+    isActive: true,
+    tags: ['14+ Departments', 'Cash on Delivery', '7-Day Checking Warranty', 'Express Cargo'],
+    accentColor: '#f59e0b',
+    categoryKey: 'all'
   },
   {
-    id: 'ban-2',
-    title: 'Next-Gen Smartphones & Smartwatches',
-    subtitle: 'PTA Approved and Factory Unlocked Flagships with Cash on Delivery nationwide',
-    badge: 'Best Deals',
-    ctaText: 'Shop Gadgets',
+    id: 'ban-fashion',
+    title: 'Designer Fashion, Apparel & Footwear Trends',
+    subtitle: 'Men, women & kids seasonal collections, luxury footwear, stitched apparel, and leather accessories direct from verified brands',
+    badge: 'FASHION & COUTURE',
+    ctaText: 'Shop Fashion Collections',
+    linkCategory: 'Fashion & Clothing',
+    imageUrl: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1400&q=80',
+    bgColor: 'from-purple-950 via-slate-950 to-slate-900',
+    textColor: 'text-white',
+    isActive: true,
+    tags: ["Men's Apparel", "Women's Stitched", 'Footwear & Boots', 'Handbags & Wallets'],
+    accentColor: '#c084fc',
+    categoryKey: 'Fashion & Clothing'
+  },
+  {
+    id: 'ban-electronics',
+    title: 'Flagship Tech, Smartphones, Laptops & Audio',
+    subtitle: '100% inspected imported ultrabooks, flagship smartphones, studio noise-canceling headphones & wearables with full checking warranty',
+    badge: 'VERIFIED ELECTRONICS',
+    ctaText: 'Browse Tech & Gadgets',
     linkCategory: 'Electronics',
-    imageUrl: 'https://images.unsplash.com/photo-1511707171634-5f897ff02597?auto=format&fit=crop&w=1200&q=80',
-    bgColor: '#1e1b4b',
-    textColor: '#ffffff',
-    isActive: true
+    imageUrl: 'https://images.unsplash.com/photo-1550009158-9ebf69173e03?auto=format&fit=crop&w=1400&q=80',
+    bgColor: 'from-blue-950 via-slate-950 to-slate-900',
+    textColor: 'text-white',
+    isActive: true,
+    tags: ['Core i7/i9 Laptops', 'Flagship Phones', 'Wireless Earbuds', 'Smartwatches'],
+    accentColor: '#38bdf8',
+    categoryKey: 'Electronics'
+  },
+  {
+    id: 'ban-home',
+    title: 'Modern Home Decor, Kitchen & Living Spaces',
+    subtitle: 'Transform your living space with culinary cookware, luxury bedding sets, ambient smart lighting & contemporary furniture',
+    badge: 'HOME & LIVING',
+    ctaText: 'Explore Home & Decor',
+    linkCategory: 'Home & Living',
+    imageUrl: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=1400&q=80',
+    bgColor: 'from-amber-950 via-stone-900 to-slate-950',
+    textColor: 'text-white',
+    isActive: true,
+    tags: ['Culinary Cookware', 'Modern Furniture', 'Luxury Bedding', 'Ambient Lighting'],
+    accentColor: '#fbbf24',
+    categoryKey: 'Home & Living'
+  },
+  {
+    id: 'ban-beauty',
+    title: 'Luxury Fragrances, Dermatology Skincare & Makeup',
+    subtitle: '100% original designer perfumes, hydrating dermatological serums, cruelty-free cosmetic palettes & salon-grade hair care',
+    badge: 'BEAUTY & GLAMOUR',
+    ctaText: 'Explore Beauty Bar',
+    linkCategory: 'Beauty & Personal Care',
+    imageUrl: 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=1400&q=80',
+    bgColor: 'from-pink-950 via-slate-950 to-rose-950',
+    textColor: 'text-white',
+    isActive: true,
+    tags: ['Original Perfumes', 'Organic Skincare', 'Cosmetic Palettes', 'Hair Care'],
+    accentColor: '#f472b6',
+    categoryKey: 'Beauty & Personal Care'
+  },
+  {
+    id: 'ban-health',
+    title: 'Certified Organic Nutrition, Supplements & Fitness',
+    subtitle: 'Fuel your vitality with clean whey proteins, imported vitamins, immunity boosters & home diagnostic health monitors',
+    badge: 'HEALTH & WELLNESS',
+    ctaText: 'Shop Wellness Essentials',
+    linkCategory: 'Health & Wellness',
+    imageUrl: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=1400&q=80',
+    bgColor: 'from-emerald-950 via-slate-950 to-teal-950',
+    textColor: 'text-white',
+    isActive: true,
+    tags: ['Multivitamins', 'Whey & Protein', 'Health Monitors', 'Herbal Extracts'],
+    accentColor: '#34d399',
+    categoryKey: 'Health & Wellness'
+  },
+  {
+    id: 'ban-grocery',
+    title: 'Gourmet Groceries, Imported Treats & Pantry Staples',
+    subtitle: 'Premium basmati rice, organic spices, imported snacks, artisan roast coffees & cold beverages delivered fast to your kitchen',
+    badge: 'FRESH PANTRY & FOOD',
+    ctaText: 'Stock Your Pantry',
+    linkCategory: 'Grocery & Food',
+    imageUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1400&q=80',
+    bgColor: 'from-green-950 via-stone-950 to-slate-900',
+    textColor: 'text-white',
+    isActive: true,
+    tags: ['Organic Spices', 'Artisan Coffee', 'Gourmet Snacks', 'Pantry Staples'],
+    accentColor: '#4ade80',
+    categoryKey: 'Grocery & Food'
+  },
+  {
+    id: 'ban-baby',
+    title: 'Gentle Baby Care, Safe Toys & Kids Apparel',
+    subtitle: 'Ultra-soft organic cotton wear, Montessori developmental toys, gentle tear-free baby toiletries & school accessories',
+    badge: 'BABY & KIDS CARE',
+    ctaText: 'Shop Baby & Kids',
+    linkCategory: 'Baby & Kids',
+    imageUrl: 'https://images.unsplash.com/photo-1515488042361-ee00e0ddd4e4?auto=format&fit=crop&w=1400&q=80',
+    bgColor: 'from-sky-950 via-slate-950 to-indigo-950',
+    textColor: 'text-white',
+    isActive: true,
+    tags: ['Infant Cotton Wear', 'Montessori Toys', 'Baby Skincare', 'School Supplies'],
+    accentColor: '#38bdf8',
+    categoryKey: 'Baby & Kids'
+  },
+  {
+    id: 'ban-sports',
+    title: 'High-Performance Sports Gear, Cricket & Gym',
+    subtitle: 'English Willow cricket bats, tournament footballs, durable dumbbells, resistance bands & sweat-wicking activewear',
+    badge: 'SPORTS & ATHLETICS',
+    ctaText: 'Gear Up For Action',
+    linkCategory: 'Sports & Outdoors',
+    imageUrl: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=1400&q=80',
+    bgColor: 'from-orange-950 via-slate-950 to-amber-950',
+    textColor: 'text-white',
+    isActive: true,
+    tags: ['Willow Cricket Bats', 'Gym Equipment', 'Match Footballs', 'Breathable Sportswear'],
+    accentColor: '#fb923c',
+    categoryKey: 'Sports & Outdoors'
+  },
+  {
+    id: 'ban-automotive',
+    title: 'Premium Car Detailing, Smart Dash Tech & Riding Gear',
+    subtitle: 'Ceramic car wax, high-pressure foam washers, 4K night-vision dashcams, LED headlight kits & motorcycle protection',
+    badge: 'AUTO & MOTORCYCLE',
+    ctaText: 'Explore Auto Accessories',
+    linkCategory: 'Automotive',
+    imageUrl: 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1400&q=80',
+    bgColor: 'from-red-950 via-slate-950 to-zinc-950',
+    textColor: 'text-white',
+    isActive: true,
+    tags: ['4K Dash Cams', 'Ceramic Car Care', 'LED Headlights', 'Motorcycle Armor'],
+    accentColor: '#f87171',
+    categoryKey: 'Automotive'
+  },
+  {
+    id: 'ban-books',
+    title: 'Bestselling Literature, Executive Pens & Stationery',
+    subtitle: 'International bestsellers, hardbound leather journals, fountain pens, office organizer suites & fine art craft materials',
+    badge: 'BOOKS & STATIONERY',
+    ctaText: 'Discover Books & Supplies',
+    linkCategory: 'Books & Stationery',
+    imageUrl: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&w=1400&q=80',
+    bgColor: 'from-yellow-950 via-stone-950 to-slate-950',
+    textColor: 'text-white',
+    isActive: true,
+    tags: ['Bestselling Novels', 'Leather Journals', 'Luxury Pens', 'Art & Craft'],
+    accentColor: '#fde047',
+    categoryKey: 'Books & Stationery'
+  },
+  {
+    id: 'ban-jewelry',
+    title: 'Masterpiece Gold, Diamond Jewelry & Chronographs',
+    subtitle: 'Exquisite 24K gold plated sets, certified cubic zirconia rings, bridal jewelry & luxury quartz chronographs with gift packaging',
+    badge: 'JEWELRY & WATCHES',
+    ctaText: 'View Luxury Collection',
+    linkCategory: 'Jewelry & Watches',
+    imageUrl: 'https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?auto=format&fit=crop&w=1400&q=80',
+    bgColor: 'from-yellow-900 via-amber-950 to-slate-950',
+    textColor: 'text-white',
+    isActive: true,
+    tags: ['Diamond Cut Rings', 'Bridal Necklaces', 'Luxury Chronographs', 'Gift Boxes'],
+    accentColor: '#eab308',
+    categoryKey: 'Jewelry & Watches'
+  },
+  {
+    id: 'ban-tools',
+    title: 'Heavy-Duty Power Tools, Hardware & DIY Kits',
+    subtitle: 'Brushless cordless drill sets, magnetic screwdriver kits, laser distance meters & industrial hardware for professionals',
+    badge: 'TOOLS & HARDWARE',
+    ctaText: 'Shop Heavy Hardware',
+    linkCategory: 'Tools & Hardware',
+    imageUrl: 'https://images.unsplash.com/photo-1581783342308-f792dbdd27c5?auto=format&fit=crop&w=1400&q=80',
+    bgColor: 'from-zinc-900 via-slate-950 to-amber-950',
+    textColor: 'text-white',
+    isActive: true,
+    tags: ['Cordless Drills', 'Precision Hand Tools', 'Laser Meters', 'Hardware Sets'],
+    accentColor: '#f59e0b',
+    categoryKey: 'Tools & Hardware'
   }
 ];
 let reviews: any[] = [
@@ -190,9 +394,22 @@ let users: any[] = [
     id: 'admin_zulqarnain',
     uid: 'admin_zulqarnain',
     name: 'Muhammad Zulqarnain',
-    email: 'zulqarnain.ztoz@gmail.com',
-    phone: '03319060667',
+    email: 'zentor.admin@gmail.com',
+    phone: '03015973935',
     registrationNumber: 'ZNT-ADMIN-001',
+    role: 'admin',
+    isEmailVerified: true,
+    status: 'active',
+    sellerStatus: 'verified',
+    createdAt: '2026-01-01T00:00:00.000Z'
+  },
+  {
+    id: 'admin_legacy',
+    uid: 'admin_legacy',
+    name: 'Muhammad Zulqarnain (Legacy)',
+    email: 'zzstorebyzul@gmail.com',
+    phone: '03015973935',
+    registrationNumber: 'ZNT-ADMIN-002',
     role: 'admin',
     isEmailVerified: true,
     status: 'active',
@@ -462,9 +679,24 @@ async function initFirestoreData() {
     const settingsDoc = await firestoreDb.collection('settings').doc('storeSettings').get().catch(() => null);
     if (settingsDoc && settingsDoc.exists) {
       storeSettings = { ...storeSettings, ...settingsDoc.data() };
-    } else {
-      await firestoreDb.collection('settings').doc('storeSettings').set(storeSettings, { merge: true }).catch(() => null);
     }
+    // Ensure adminEmail and SMTP defaults are permanently migrated to zentor.admin@gmail.com
+    if (!storeSettings.adminEmail || storeSettings.adminEmail === 'zzstorebyzul@gmail.com') {
+      storeSettings.adminEmail = 'zentor.admin@gmail.com';
+    }
+    if (!storeSettings.smtpUser || storeSettings.smtpUser === 'zzstorebyzul@gmail.com') {
+      storeSettings.smtpUser = 'zentor.admin@gmail.com';
+    }
+    if (!storeSettings.smtpFrom || storeSettings.smtpFrom.includes('zzstorebyzul@gmail.com')) {
+      storeSettings.smtpFrom = `"Zentor Mega Marketplace" <${storeSettings.adminEmail}>`;
+    }
+    if (!storeSettings.smtpPass || storeSettings.smtpPass === 'dzfi kowm oqcw ibhq') {
+      storeSettings.smtpPass = 'xjnenfpldvctytfw';
+    }
+    const syncedPort = Number(storeSettings.smtpPort) || 465;
+    storeSettings.smtpPort = syncedPort;
+    storeSettings.smtpSecure = (syncedPort === 465);
+    await firestoreDb.collection('settings').doc('storeSettings').set(storeSettings, { merge: true }).catch(() => null);
 
     // 5. Sync Orders
     const ordersSnap = await firestoreDb.collection('orders').orderBy('createdAt', 'desc').limit(100).get().catch(() => null);
@@ -514,6 +746,17 @@ async function initFirestoreData() {
     const auditSnap = await firestoreDb.collection('auditLogs').orderBy('timestamp', 'desc').limit(200).get().catch(() => null);
     if (auditSnap && !auditSnap.empty) {
       auditLogs = auditSnap.docs.map((doc: any) => ({ id: doc.id, ...doc.data() }));
+    }
+
+    // 10. Sync RFQ Quotations & Warranty Claims
+    const rfqSnap = await firestoreDb.collection('rfqs').orderBy('createdAt', 'desc').limit(150).get().catch(() => null);
+    if (rfqSnap && !rfqSnap.empty) {
+      rfqs = rfqSnap.docs.map((doc: any) => ({ id: doc.id, ...doc.data() }));
+    }
+
+    const claimsSnap = await firestoreDb.collection('warrantyClaims').orderBy('createdAt', 'desc').limit(150).get().catch(() => null);
+    if (claimsSnap && !claimsSnap.empty) {
+      warrantyClaims = claimsSnap.docs.map((doc: any) => ({ id: doc.id, ...doc.data() }));
     }
 
     const storeAuditSnap = await firestoreDb.collection('storeAuditLogs').orderBy('timestamp', 'desc').limit(500).get().catch(() => null);
@@ -686,7 +929,7 @@ export async function findUserByEmail(email: string): Promise<any | null> {
       uid: adminId,
       name: cleanEmail.includes('zulqarnain') ? 'Muhammad Zulqarnain' : 'Zentor Admin',
       email: cleanEmail,
-      phone: '03319060667',
+      phone: '03015973935',
       registrationNumber: 'ZNT-ADMIN-' + cleanEmail.slice(0, 4).toUpperCase(),
       role: 'admin',
       isEmailVerified: true,
@@ -983,7 +1226,7 @@ export function generateWelcomeCustomerEmailHtml(name: string, email: string, re
               💬 Instant WhatsApp & Phone Support
             </div>
             <div style="font-size: 12px; color: #94a3b8; line-height: 1.5;">
-              Need help choosing a device or tracking an order? Our Lahore customer care desk is available at <strong>0331-9060667</strong>.
+              Need help choosing a product or tracking an order? Our customer care desk is available at <strong>0301-5973935</strong>.
             </div>
           </div>
         </div>
@@ -1004,7 +1247,7 @@ export function generateWelcomeCustomerEmailHtml(name: string, email: string, re
       <!-- Footer -->
       <div style="background: #090d16; border-top: 1px solid #1e293b; padding: 20px 28px; text-align: center; font-size: 11px; color: #64748b; line-height: 1.6;">
         <p style="margin: 0 0 6px 0; font-weight: 700; color: #94a3b8;">Zentor Multi-Vendor Mega Marketplace (Pakistan)</p>
-        <p style="margin: 0;">Lahore, Pakistan • WhatsApp: +92 331 9060667 • Email: support@zentor.pk</p>
+        <p style="margin: 0;">Lahore, Pakistan • WhatsApp: +92 301 5973935 • Email: zentor.admin@gmail.com</p>
       </div>
 
     </div>
@@ -1111,7 +1354,7 @@ export function generatePasswordChangedEmailHtml(name: string, email: string) {
           This email confirms that the password for your Zentor Marketplace account (<strong>${email}</strong>) was successfully updated on <strong>${new Date().toLocaleString()}</strong>.
         </p>
         <div style="background: #0b1120; border-radius: 12px; border: 1px solid #1e293b; border-left: 4px solid #f59e0b; padding: 14px 16px; font-size: 12px; color: #94a3b8;">
-          ⚠️ <strong>Did not make this change?</strong> If you did not update your password, please contact our helpline immediately at <strong>+92 331 9060667</strong>.
+          ⚠️ <strong>Did not make this change?</strong> If you did not update your password, please contact our helpline immediately at <strong>+92 301 5973935</strong>.
         </div>
       </div>
     </div>
@@ -1129,80 +1372,212 @@ export function generateAutoPassword(): string {
   return result;
 }
 
-export function generateGoogleWelcomeCredentialsEmailHtml(name: string, email: string, autoGeneratedPassword: string, changePasswordUrl?: string) {
-  const url = changePasswordUrl || 'https://zentor.pk/account';
+export interface WelcomeSecurityAlertEmailOptions {
+  name: string;
+  email: string;
+  regNumber?: string;
+  loginUrl?: string;
+  changePasswordUrl?: string;
+  authMethod?: string;
+  creationTime?: string;
+  clientIp?: string;
+}
+
+export function generateWelcomeAndSecurityAlertEmailHtml(opts: WelcomeSecurityAlertEmailOptions) {
+  const name = opts.name || 'Valued Member';
+  const email = opts.email;
+  const regNumber = opts.regNumber || 'ZNT-2026-CUSTOMER';
+  const baseUrl = (storeSettings && storeSettings.domain) ? storeSettings.domain : 'https://ais-dev-vurdkrvitifufhalfml3on-112818445329.asia-east1.run.app';
+  const loginUrl = opts.loginUrl || `${baseUrl}/account`;
+  const changePasswordUrl = opts.changePasswordUrl || `${baseUrl}/account?tab=security&action=change-password`;
+  const authMethod = opts.authMethod || 'Google Sign-In Authentication';
+  const creationTime = opts.creationTime || (new Date().toLocaleString('en-US', {
+    timeZone: 'Asia/Karachi',
+    dateStyle: 'full',
+    timeStyle: 'medium'
+  }) + ' PKT');
+
   return `
   <!DOCTYPE html>
-  <html>
+  <html lang="en">
   <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>Welcome to Zentor - Your Login Credentials</title>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+    <title>Welcome to Zentor - Account Created & Security Alert</title>
   </head>
-  <body style="margin:0; padding:20px; background-color:#0b0f17; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#e2e8f0;">
-    <div style="max-width:580px; margin:0 auto; background:#131b2e; border-radius:24px; overflow:hidden; border:1px solid #1e293b; box-shadow:0 20px 50px rgba(0,0,0,0.6);">
+  <body style="margin: 0; padding: 24px 12px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b; -webkit-font-smoothing: antialiased;">
+    <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);">
       
-      <!-- Top Banner Header -->
-      <div style="background: linear-gradient(135deg, #090d16 0%, #1e1b4b 50%, #b45309 100%); padding: 34px 28px; color: #ffffff; text-align: center; border-bottom: 2px solid #f59e0b;">
-        <div style="font-size: 28px; font-weight: 900; color: #f59e0b; letter-spacing: -0.5px; margin-bottom: 6px;">
-          ZENTOR <span style="color:#ffffff; font-weight:300;">MARKETPLACE</span>
-        </div>
-        <div style="display: inline-block; background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(245, 158, 11, 0.5); color: #fbbf24; font-size: 11px; font-weight: 900; text-transform: uppercase; padding: 4px 14px; border-radius: 999px; letter-spacing: 0.5px; margin-top: 4px;">
-          🔐 GOOGLE SIGN-IN & LOGIN CREDENTIALS
-        </div>
-        <h1 style="margin: 14px 0 0 0; font-size: 22px; font-weight: 900; color: #ffffff;">
-          Welcome to Zentor Marketplace!
-        </h1>
-        <p style="margin: 6px 0 0 0; font-size: 13px; color: #cbd5e1;">
-          Assalam-o-Alaikum <strong>${name || 'Valued User'}</strong>, your account has been registered via Google.
-        </p>
+      <!-- Top Brand Header Banner (Google Security-inspired, Zentor Brand Identity) -->
+      <div style="background-color: #0f172a; padding: 28px 32px; border-bottom: 3px solid #f59e0b;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td align="left" style="vertical-align: middle;">
+              <div style="font-size: 22px; font-weight: 900; letter-spacing: -0.5px; color: #ffffff;">
+                ZENTOR <span style="color: #f59e0b; font-weight: 300;">MARKETPLACE</span>
+              </div>
+              <div style="font-size: 11px; color: #94a3b8; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; margin-top: 3px;">
+                Official Account &amp; Security Notification
+              </div>
+            </td>
+            <td align="right" style="vertical-align: middle;">
+              <span style="display: inline-block; background-color: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.4); color: #fbbf24; font-size: 11px; font-weight: 800; padding: 5px 12px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.5px;">
+                Verified Account
+              </span>
+            </td>
+          </tr>
+        </table>
       </div>
 
-      <div style="padding: 30px 26px;">
+      <!-- Main Body Container -->
+      <div style="padding: 32px 28px;">
         
-        <p style="font-size: 13px; color: #cbd5e1; line-height: 1.6; margin-bottom: 22px;">
-          For your convenience and backup access, we have provisioned direct sign-in credentials. You can log in anytime using either <strong>Continue with Google</strong> or directly with <strong>Email & Password</strong>.
-        </p>
+        <!-- ========================================================= -->
+        <!-- 1. WELCOME SECTION -->
+        <!-- ========================================================= -->
+        <div style="margin-bottom: 28px;">
+          <h1 style="margin: 0 0 12px 0; font-size: 24px; font-weight: 800; color: #0f172a; letter-spacing: -0.5px; line-height: 1.3;">
+            Welcome to Zentor Marketplace
+          </h1>
+          <p style="margin: 0 0 16px 0; font-size: 15px; color: #334155; line-height: 1.6;">
+            Assalam-o-Alaikum <strong>${name}</strong>,
+          </p>
+          <p style="margin: 0 0 20px 0; font-size: 14px; color: #475569; line-height: 1.6;">
+            We are pleased to confirm that your official Zentor account has been successfully created. You are now connected to Pakistan's premier multi-vendor marketplace featuring verified stores, Cash on Delivery nationwide, and 100% authentic products.
+          </p>
 
-        <!-- Credentials Card -->
-        <div style="background: #0b1120; border-radius: 16px; border: 2px solid #334155; padding: 22px; margin-bottom: 22px;">
-          <div style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 14px;">
-            🔑 Your Account Credentials
-          </div>
-          
-          <div style="margin-bottom: 14px;">
-            <span style="font-size: 12px; color: #94a3b8; font-weight: bold; display: block; margin-bottom: 2px;">Registered Email:</span>
-            <span style="font-size: 15px; color: #ffffff; font-weight: 800; font-family: monospace;">${email}</span>
-          </div>
-
-          <div>
-            <span style="font-size: 12px; color: #94a3b8; font-weight: bold; display: block; margin-bottom: 4px;">Initial Generated Password:</span>
-            <div style="background: #090d16; border: 2px dashed #f59e0b; padding: 12px 18px; border-radius: 12px; display: inline-block;">
-              <span style="font-size: 20px; color: #fbbf24; font-weight: 900; font-family: monospace; letter-spacing: 1.5px;">${autoGeneratedPassword}</span>
+          <!-- Account Summary Box -->
+          <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; margin-bottom: 22px;">
+            <div style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 12px;">
+              Account Identification
             </div>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size: 13px; color: #334155;">
+              <tr>
+                <td style="padding: 5px 0; width: 38%; color: #64748b; font-weight: 600;">Account Name:</td>
+                <td style="padding: 5px 0; color: #0f172a; font-weight: 700;">${name}</td>
+              </tr>
+              <tr>
+                <td style="padding: 5px 0; color: #64748b; font-weight: 600;">Login Email:</td>
+                <td style="padding: 5px 0; font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #0f172a; font-weight: 700;">${email}</td>
+              </tr>
+              <tr>
+                <td style="padding: 5px 0; color: #64748b; font-weight: 600;">Registration ID:</td>
+                <td style="padding: 5px 0; font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #d97706; font-weight: 700;">${regNumber}</td>
+              </tr>
+              <tr>
+                <td style="padding: 5px 0; color: #64748b; font-weight: 600;">Account Status:</td>
+                <td style="padding: 5px 0; color: #059669; font-weight: 700;">● Active &amp; Ready</td>
+              </tr>
+            </table>
+          </div>
+
+          <!-- Prominent Log In Button -->
+          <div style="text-align: center; margin: 24px 0 32px 0;">
+            <a href="${loginUrl}" target="_blank" style="background-color: #0f172a; color: #ffffff; text-decoration: none; font-size: 15px; font-weight: 700; padding: 14px 36px; border-radius: 8px; display: inline-block; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15); letter-spacing: 0.3px;">
+              Log In to Zentor
+            </a>
           </div>
         </div>
 
-        <!-- Action Notice -->
-        <div style="background: rgba(245, 158, 11, 0.1); border-radius: 14px; border: 1px solid rgba(245, 158, 11, 0.3); padding: 16px; font-size: 12px; color: #fbbf24; line-height: 1.6; margin-bottom: 24px;">
-          🛡️ <strong>Recommended Next Step:</strong> You can keep using Google Sign-In with 1-click, or update this temporary password to your own permanent password inside your <strong>Account Settings &rarr; Security</strong> tab.
+        <!-- ========================================================= -->
+        <!-- 2. SECURITY ALERT SECTION (Clearly separated card) -->
+        <!-- ========================================================= -->
+        <div style="background-color: #fffbeb; border: 1.5px solid #fde68a; border-left: 5px solid #f59e0b; border-radius: 12px; padding: 22px 20px; margin-bottom: 24px;">
+          
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 12px;">
+            <tr>
+              <td style="vertical-align: middle; width: 32px;">
+                <span style="font-size: 22px; display: inline-block;">🛡️</span>
+              </td>
+              <td style="vertical-align: middle; padding-left: 8px;">
+                <div style="font-size: 16px; font-weight: 800; color: #92400e; letter-spacing: -0.3px;">
+                  Security Alert: New Account Created
+                </div>
+                <div style="font-size: 12px; color: #b45309; font-weight: 600;">
+                  Authentication credentials &amp; account access have been issued
+                </div>
+              </td>
+            </tr>
+          </table>
+
+          <p style="margin: 0 0 16px 0; font-size: 13px; color: #78350f; line-height: 1.6;">
+            A new account was just initialized with this email address on the Zentor system. This security alert is sent whenever account access is established to protect your identity and data.
+          </p>
+
+          <!-- Security Details Table -->
+          <div style="background-color: #ffffff; border: 1px solid #fef3c7; border-radius: 8px; padding: 14px 16px; margin-bottom: 16px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size: 12px; color: #451a03;">
+              <tr>
+                <td style="padding: 4px 0; width: 36%; color: #92400e; font-weight: 600;">Account Email:</td>
+                <td style="padding: 4px 0; font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 700; color: #0f172a;">${email}</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 0; color: #92400e; font-weight: 600;">Date &amp; Time:</td>
+                <td style="padding: 4px 0; font-weight: 700; color: #0f172a;">${creationTime}</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 0; color: #92400e; font-weight: 600;">Auth Method:</td>
+                <td style="padding: 4px 0; font-weight: 600; color: #0f172a;">${authMethod}</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 0; color: #92400e; font-weight: 600;">Access Scope:</td>
+                <td style="padding: 4px 0; font-weight: 600; color: #059669;">Verified Customer &amp; Multi-Vendor Access</td>
+              </tr>
+            </table>
+          </div>
+
+          <!-- Password Security Message -->
+          <p style="margin: 0 0 16px 0; font-size: 13px; color: #78350f; line-height: 1.6;">
+            🔒 <strong>Password Security:</strong> Your password is never sent in plain text. For your safety, we recommend that you configure or update your personal password after logging in to guarantee maximum protection across all devices.
+          </p>
+
+          <!-- Prominent Change Password Button -->
+          <div style="text-align: left; margin-bottom: 18px;">
+            <a href="${changePasswordUrl}" target="_blank" style="background-color: #d97706; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 700; padding: 12px 26px; border-radius: 8px; display: inline-block; box-shadow: 0 2px 6px rgba(217, 119, 6, 0.3);">
+              Change / Set Password
+            </a>
+          </div>
+
+          <!-- If you did not create this account alert -->
+          <div style="padding-top: 14px; border-top: 1px dashed #fcd34d; font-size: 12px; color: #b91c1c; line-height: 1.5;">
+            ⚠️ <strong>If you did not create this account:</strong> Someone may have mistyped their email address or attempted unauthorized registration. Please <a href="mailto:support@zentor.pk?subject=Unauthorized%20Account%20Creation%20Alert%20(${encodeURIComponent(email)})" style="color: #b91c1c; font-weight: 800; text-decoration: underline;">contact support immediately</a> to freeze this profile and protect your identity.
+          </div>
         </div>
 
-        <!-- Direct Button -->
-        <div style="text-align: center; margin-bottom: 24px;">
-          <a href="${url}" target="_blank" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #090d16; text-decoration: none; font-weight: 900; font-size: 14px; padding: 15px 32px; border-radius: 12px; display: inline-block; box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35); text-transform: uppercase; letter-spacing: 0.5px;">
-            👉 Go to Your Zentor Account
-          </a>
+        <!-- Support / Help Center Box -->
+        <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; font-size: 13px; color: #475569; line-height: 1.6;">
+          <div style="font-weight: 700; color: #0f172a; margin-bottom: 6px;">Need Assistance?</div>
+          Our dedicated customer and seller support desk is available nationwide:
+          <div style="margin-top: 8px; font-size: 12px;">
+            📧 <strong>Email:</strong> <a href="mailto:support@zentor.pk" style="color: #0284c7; text-decoration: none;">support@zentor.pk</a><br/>
+            📞 <strong>Helpline / WhatsApp:</strong> <a href="tel:+923015973935" style="color: #0284c7; text-decoration: none;">+92 301 5973935</a> (Mon–Sat 9:00 AM – 9:00 PM PKT)
+          </div>
         </div>
 
-        <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid #1e293b; font-size: 11px; color: #64748b; text-align: center;">
-          Sent to <strong>${email}</strong> • Zentor Multi-Vendor Mega Marketplace (PK)
+        <!-- Footer -->
+        <div style="margin-top: 28px; padding-top: 20px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8; text-align: center; line-height: 1.6;">
+          This is an automated mandatory security notification regarding your Zentor account (<strong>${email}</strong>).<br/>
+          Zentor Mega Marketplace • 34-B Commercial Zone, Gulberg III, Lahore, Pakistan<br/>
+          &copy; ${new Date().getFullYear()} Zentor Marketplace. All rights reserved.
         </div>
+
       </div>
     </div>
   </body>
   </html>
   `;
+}
+
+export function generateGoogleWelcomeCredentialsEmailHtml(name: string, email: string, autoGeneratedPassword?: string, changePasswordUrl?: string) {
+  const baseUrl = (storeSettings && storeSettings.domain) ? storeSettings.domain : 'https://ais-dev-vurdkrvitifufhalfml3on-112818445329.asia-east1.run.app';
+  return generateWelcomeAndSecurityAlertEmailHtml({
+    name,
+    email,
+    loginUrl: `${baseUrl}/account`,
+    changePasswordUrl: changePasswordUrl || `${baseUrl}/account?tab=security&action=change-password`,
+    authMethod: 'Google Sign-In Authentication'
+  });
 }
 
 export function generateSellerApplicationSubmittedEmailHtml(app: any, portalUrl: string) {
@@ -1501,34 +1876,70 @@ export function generateSellerApplicationRejectedEmailHtml(app: any, reason: str
   `;
 }
 
-function getEmailTransporter() {
-  const host = process.env.SMTP_HOST || storeSettings.smtpHost || ((storeSettings.smtpUser?.includes('@gmail.com') || process.env.SMTP_USER?.includes('@gmail.com')) ? 'smtp.gmail.com' : undefined);
-  const user = process.env.SMTP_USER || storeSettings.smtpUser;
-  const pass = process.env.SMTP_PASS || storeSettings.smtpPass;
-  const port = parseInt(String(process.env.SMTP_PORT || storeSettings.smtpPort || '587'), 10);
-  const isSecure = storeSettings.smtpSecure !== undefined ? storeSettings.smtpSecure : (port === 465);
+function getActiveSmtpUser(): string {
+  // Never return the legacy zzstorebyzul address
+  if (storeSettings.smtpUser && storeSettings.smtpUser !== 'zzstorebyzul@gmail.com') {
+    return storeSettings.smtpUser.trim();
+  }
+  if (process.env.SMTP_USER && process.env.SMTP_USER !== 'zzstorebyzul@gmail.com') {
+    return process.env.SMTP_USER.trim();
+  }
+  if (storeSettings.adminEmail && storeSettings.adminEmail !== 'zzstorebyzul@gmail.com') {
+    return storeSettings.adminEmail.trim();
+  }
+  return 'zentor.admin@gmail.com';
+}
+
+function getActiveSmtpFrom(): string {
+  if (storeSettings.smtpFrom && !storeSettings.smtpFrom.includes('zzstorebyzul@gmail.com')) {
+    return storeSettings.smtpFrom;
+  }
+  if (process.env.SMTP_FROM && !process.env.SMTP_FROM.includes('zzstorebyzul@gmail.com')) {
+    return process.env.SMTP_FROM;
+  }
+  const u = getActiveSmtpUser();
+  return `"${storeSettings.storeName || 'Zentor Marketplace'}" <${u}>`;
+}
+
+function getEmailTransporter(overridePort?: number, overrideSecure?: boolean) {
+  const user = getActiveSmtpUser();
+  const pass = (storeSettings.smtpPass || process.env.SMTP_PASS || '').trim();
+  const rawHost = storeSettings.smtpHost || process.env.SMTP_HOST || 'smtp.gmail.com';
+  const isGmail = user.includes('@gmail.com') || (rawHost && rawHost.toLowerCase().includes('gmail'));
+  const host = isGmail ? 'smtp.gmail.com' : (rawHost || 'smtp.gmail.com');
+
+  const rawPort = overridePort !== undefined ? overridePort : Number(process.env.SMTP_PORT || storeSettings.smtpPort || 465);
+  const port = isNaN(rawPort) ? 465 : rawPort;
+
+  // Critical fix for OpenSSL "wrong version number" (tls_validate_record_header):
+  // - Port 465 is dedicated SSL/TLS (SMTPS) -> MUST be secure: true
+  // - Port 587 and 25 use STARTTLS (initial plaintext connection) -> MUST be secure: false
+  // - Setting secure: true on port 587 sends TLS ClientHello to plain text SMTP banner, throwing "wrong version number"
+  let isSecure = false;
+  if (overrideSecure !== undefined) {
+    isSecure = overrideSecure;
+  } else if (port === 465) {
+    isSecure = true;
+  } else if (port === 587 || port === 25 || port === 2525) {
+    isSecure = false;
+  } else {
+    isSecure = storeSettings.smtpSecure === true;
+  }
 
   if (user && pass) {
-    // If using Gmail SMTP or host is gmail, configure with appropriate TLS/SSL settings
-    if (user.includes('@gmail.com') || host?.includes('gmail')) {
-      return nodemailer.createTransport({
-        host: 'smtp.gmail.com',
-        port: port || 465,
-        secure: isSecure !== undefined ? isSecure : (port === 465),
-        auth: { user, pass },
-        tls: { rejectUnauthorized: false }
-      });
-    }
-
-    if (host) {
-      return nodemailer.createTransport({
-        host,
-        port,
-        secure: isSecure,
-        auth: { user, pass },
-        tls: { rejectUnauthorized: false }
-      });
-    }
+    return nodemailer.createTransport({
+      host: host || 'smtp.gmail.com',
+      port,
+      secure: isSecure,
+      auth: { user, pass },
+      tls: {
+        rejectUnauthorized: false,
+        minVersion: 'TLSv1.2'
+      },
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000
+    });
   }
   return null;
 }
@@ -1714,7 +2125,7 @@ export function generateAdminSalesEmailHtml(order: any) {
       <!-- Footer -->
       <div style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 16px 28px; text-align: center; font-size: 11px; color: #64748b;">
         <p style="margin: 0 0 4px 0; font-weight: bold; color: #0f172a;">${storeSettings.storeName || 'Zentor Marketplace'}</p>
-        <p style="margin: 0;">Marketplace Admin Notification Engine • Contact: ${storeSettings.contactPhone || '03319060667'} • WhatsApp: ${storeSettings.whatsappNumber || '+923319060667'}</p>
+        <p style="margin: 0;">Marketplace Admin Notification Engine • Contact: ${storeSettings.contactPhone || '03015973935'} • WhatsApp: ${storeSettings.whatsappNumber || '+923015973935'}</p>
       </div>
 
     </div>
@@ -1861,8 +2272,8 @@ export function generateStoreOwnerOrderEmailHtml(order: any, storeInfo: { storeN
 
       <!-- Footer -->
       <div style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 14px 28px; text-align: center; font-size: 11px; color: #64748b;">
-        <p style="margin: 0 0 4px 0; font-weight: bold; color: #0f172a;">Zentor All-Category Multi-Vendor Marketplace</p>
-        <p style="margin: 0;">Automated Vendor Fulfillment Engine • Merchant Support: ${storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'}</p>
+        <p style="margin: 0 0 4px 0; font-weight: bold; color: #0f172a;">Zentor All-Things Multi-Vendor Marketplace</p>
+        <p style="margin: 0;">Automated Vendor Fulfillment Engine • Merchant Support: ${storeSettings.adminEmail || 'zentor.admin@gmail.com'}</p>
       </div>
 
     </div>
@@ -1897,7 +2308,7 @@ export function getCourierTrackingUrl(courierName?: string, trackingNumber?: str
 export function generateOrderCreatedConfirmationRequestEmailHtml(order: any, confirmationUrl: string) {
   const customer = order.customer || {};
   const items = order.items || [];
-  const waHelpUrl = `https://wa.me/${(storeSettings.whatsappNumber || '+923319060667').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Assalam-o-Alaikum Zentor Support, I am confirming my Order #${order.orderId}.`)}`;
+  const waHelpUrl = `https://wa.me/${(storeSettings.whatsappNumber || '+923015973935').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Assalam-o-Alaikum Zentor Support, I am confirming my Order #${order.orderId}.`)}`;
 
   const itemsRows = items.map((item: any) => `
     <tr style="border-bottom: 1px solid #e2e8f0;">
@@ -2034,7 +2445,7 @@ export function generateOrderCreatedConfirmationRequestEmailHtml(order: any, con
         </div>
 
         <p style="font-size: 11px; color: #64748b; text-align: center; margin: 0;">
-          Helpline: <strong>${storeSettings.contactPhone || '03319060667'}</strong> • WhatsApp: <strong>${storeSettings.whatsappNumber || '+923319060667'}</strong>
+          Helpline: <strong>${storeSettings.contactPhone || '03015973935'}</strong> • WhatsApp: <strong>${storeSettings.whatsappNumber || '+923015973935'}</strong>
         </p>
       </div>
 
@@ -2051,7 +2462,7 @@ export function generateOrderCreatedConfirmationRequestEmailHtml(order: any, con
 export function generateCustomerReceiptEmailHtml(order: any) {
   const customer = order.customer || {};
   const items = order.items || [];
-  const waHelpUrl = `https://wa.me/${(storeSettings.whatsappNumber || '+923319060667').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Assalam-o-Alaikum Zentor Support, I am inquiring about my confirmed Order #${order.orderId}.`)}`;
+  const waHelpUrl = `https://wa.me/${(storeSettings.whatsappNumber || '+923015973935').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Assalam-o-Alaikum Zentor Support, I am inquiring about my confirmed Order #${order.orderId}.`)}`;
 
   const itemsRows = items.map((item: any) => `
     <tr style="border-bottom: 1px solid #e2e8f0;">
@@ -2168,7 +2579,7 @@ export function generateCustomerReceiptEmailHtml(order: any) {
         </div>
 
         <p style="font-size: 11px; color: #64748b; text-align: center; margin: 0;">
-          Helpline: <strong>${storeSettings.contactPhone || '03319060667'}</strong> • WhatsApp: <strong>${storeSettings.whatsappNumber || '+923319060667'}</strong>
+          Helpline: <strong>${storeSettings.contactPhone || '03015973935'}</strong> • WhatsApp: <strong>${storeSettings.whatsappNumber || '+923015973935'}</strong>
         </p>
       </div>
 
@@ -2188,7 +2599,7 @@ export function generateOrderDispatchedEmailHtml(order: any) {
   const courierName = order.courierName || 'TCS';
   const trackingNumber = order.trackingNumber || 'Pending Tracking ID';
   const trackingUrl = order.trackingUrl || getCourierTrackingUrl(courierName, trackingNumber);
-  const waHelpUrl = `https://wa.me/${(storeSettings.whatsappNumber || '+923319060667').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Assalam-o-Alaikum Zentor Support, I am tracking my dispatched Order #${order.orderId} (${courierName}: ${trackingNumber}).`)}`;
+  const waHelpUrl = `https://wa.me/${(storeSettings.whatsappNumber || '+923015973935').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Assalam-o-Alaikum Zentor Support, I am tracking my dispatched Order #${order.orderId} (${courierName}: ${trackingNumber}).`)}`;
 
   const itemsRows = items.map((item: any) => `
     <tr style="border-bottom: 1px solid #e2e8f0;">
@@ -2307,7 +2718,7 @@ export function generateOrderDispatchedEmailHtml(order: any) {
         </div>
 
         <p style="font-size: 11px; color: #64748b; text-align: center; margin: 0;">
-          Helpline: <strong>${storeSettings.contactPhone || '03319060667'}</strong> • WhatsApp: <strong>${storeSettings.whatsappNumber || '+923319060667'}</strong>
+          Helpline: <strong>${storeSettings.contactPhone || '03015973935'}</strong> • WhatsApp: <strong>${storeSettings.whatsappNumber || '+923015973935'}</strong>
         </p>
       </div>
 
@@ -2404,7 +2815,7 @@ export function generateSellerAppSubmittedEmailHtml(fullName: string, storeName:
       </div>
 
       <div style="background: #090d16; border-top: 1px solid #334155; padding: 16px 28px; text-align: center; font-size: 11px; color: #64748b;">
-        Zentor Multi-Vendor Marketplace • Lahore, Pakistan • Helpline: 0331-9060667
+        Zentor Multi-Vendor Marketplace • Lahore, Pakistan • Helpline: 0301-5973935
       </div>
     </div>
   </body>
@@ -2485,7 +2896,7 @@ export function generateSellerAppApprovedEmailHtml(fullName: string, storeName: 
       </div>
 
       <div style="background: #090d16; border-top: 1px solid #334155; padding: 16px 28px; text-align: center; font-size: 11px; color: #64748b;">
-        Zentor Multi-Vendor Marketplace • Lahore, Pakistan • Support: 0331-9060667
+        Zentor Multi-Vendor Marketplace • Lahore, Pakistan • Support: 0301-5973935
       </div>
     </div>
   </body>
@@ -2546,7 +2957,7 @@ export function generateSellerAppRejectedEmailHtml(fullName: string, storeName: 
       </div>
 
       <div style="background: #090d16; border-top: 1px solid #334155; padding: 16px 28px; text-align: center; font-size: 11px; color: #64748b;">
-        Zentor Seller Support • 0331-9060667 • Lahore, Pakistan
+        Zentor Seller Support • 0301-5973935 • Lahore, Pakistan
       </div>
     </div>
   </body>
@@ -2716,7 +3127,7 @@ export function generateStandardBrandedEmailHtml(subject: string, body: string, 
         </div>
 
         <div style="background: #0b1120; border-radius: 12px; border: 1px solid #1e293b; padding: 14px 18px; font-size: 12px; color: #94a3b8; line-height: 1.5;">
-          🛡️ <strong>Customer Support & Verification:</strong> Have any questions regarding this message? Call or WhatsApp our helpline at <strong style="color:#fbbf24;">+92 331 9060667</strong>.
+          🛡️ <strong>Customer Support & Verification:</strong> Have any questions regarding this message? Call or WhatsApp our helpline at <strong style="color:#fbbf24;">+92 301 5973935</strong>.
         </div>
 
         ${recipientEmail ? `
@@ -2795,7 +3206,7 @@ export async function logAndSendEmail(
     const transporter = getEmailTransporter();
     if (transporter) {
       try {
-        const fromAddr = process.env.SMTP_FROM || storeSettings.smtpFrom || `"${storeSettings.storeName || 'Zentor Marketplace'}" <${storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'}>`;
+        const fromAddr = getActiveSmtpFrom();
         await transporter.sendMail({
           from: fromAddr,
           to,
@@ -2804,10 +3215,38 @@ export async function logAndSendEmail(
           html: finalHtml
         });
         logEntry.status = 'Delivered (SMTP)';
-        console.log(`[Email Sent via SMTP] To: ${to} | Subject: ${subject}`);
+        console.log(`[Email Sent via SMTP] To: ${to} | From: ${fromAddr} | Subject: ${subject}`);
       } catch (err: any) {
-        console.error(`[SMTP Delivery Warning] ${err.message}. Logged to email outbox.`);
-        logEntry.status = `Logged (SMTP error: ${err.message})`;
+        console.error(`[SMTP Delivery Warning] ${err.message}. Checking alternative port fallback...`);
+        // If error might be port/SSL mismatch (such as wrong version number or port blocked), try alternative port
+        const currentPort = Number(process.env.SMTP_PORT || storeSettings.smtpPort || 465);
+        const altPort = currentPort === 465 ? 587 : 465;
+        let deliveredViaFallback = false;
+
+        try {
+          const fallbackTransporter = getEmailTransporter(altPort);
+          if (fallbackTransporter) {
+            const fromAddr = getActiveSmtpFrom();
+            await fallbackTransporter.sendMail({
+              from: fromAddr,
+              to,
+              subject,
+              text: body,
+              html: finalHtml
+            });
+            deliveredViaFallback = true;
+            storeSettings.smtpPort = altPort;
+            storeSettings.smtpSecure = (altPort === 465);
+            logEntry.status = `Delivered (SMTP Port ${altPort})`;
+            console.log(`[Email Sent via SMTP Fallback Port ${altPort}] To: ${to} | From: ${fromAddr} | Subject: ${subject}`);
+          }
+        } catch (fallbackErr: any) {
+          console.error(`[SMTP Fallback Warning] Port ${altPort} also encountered: ${fallbackErr.message}`);
+        }
+
+        if (!deliveredViaFallback) {
+          logEntry.status = `Logged (SMTP error: ${err.message})`;
+        }
       }
     } else {
       logEntry.status = 'Logged (No SMTP configured)';
@@ -2822,8 +3261,14 @@ export async function logAndSendEmail(
   return logEntry;
 }
 
-// Helper shorthand
-export const logEmail = (to: string, subject: string, body: string, html?: string, type?: string, idempotencyKey?: string) => {
+// Helper shorthand with automatic html / type swap detection
+export const logEmail = (to: string, subject: string, body: string, htmlOrType?: string, typeOrHtml?: string, idempotencyKey?: string) => {
+  let html = htmlOrType;
+  let type = typeOrHtml || 'General';
+  if (htmlOrType && !htmlOrType.includes('<') && typeOrHtml && typeOrHtml.includes('<')) {
+    html = typeOrHtml;
+    type = htmlOrType;
+  }
   return logAndSendEmail(to, subject, body, html, type, idempotencyKey);
 };
 
@@ -2832,13 +3277,15 @@ export const logEmail = (to: string, subject: string, body: string, html?: strin
 // =========================================================================
 
 export const ALLOWED_ADMIN_EMAILS = [
+  'zzstorebyzul@gmail.com',
+  'zentor.admin@gmail.com',
   'zulqarnain.ztoz@gmail.com'
 ];
 
 export function isAuthorizedAdminEmail(email?: string | null): boolean {
   if (!email) return false;
   const clean = email.trim().toLowerCase();
-  return clean === 'zulqarnain.ztoz@gmail.com';
+  return clean === 'zzstorebyzul@gmail.com' || clean === 'zentor.admin@gmail.com' || clean === 'zulqarnain.ztoz@gmail.com';
 }
 
 const AUTH_SECRET = process.env.AUTH_SECRET || 'zentor-marketplace-secret-jwt-key-2026-auth';
@@ -2855,7 +3302,17 @@ export function verifyPassword(password: string, hash: string, salt: string): bo
   return computed === hash;
 }
 
-export function createSessionToken(payload: { id: string; uid?: string; email: string; role: string; name?: string }): string {
+export function createSessionToken(payload: { 
+  id: string; 
+  uid?: string; 
+  email: string; 
+  role: string; 
+  name?: string;
+  sid?: string;
+  tokenVersion?: number;
+}): string {
+  const sid = payload.sid || ('sid_' + crypto.randomUUID());
+  const tokenVersion = typeof payload.tokenVersion === 'number' ? payload.tokenVersion : 1;
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
   const body = Buffer.from(JSON.stringify({
     uid: payload.id || payload.uid,
@@ -2863,6 +3320,8 @@ export function createSessionToken(payload: { id: string; uid?: string; email: s
     email: payload.email.toLowerCase(),
     role: payload.role,
     name: payload.name || '',
+    sid,
+    tokenVersion,
     iat: Math.floor(Date.now() / 1000),
     exp: Math.floor(Date.now() / 1000) + (60 * 24 * 60 * 60) // 60 days
   })).toString('base64url');
@@ -2870,7 +3329,16 @@ export function createSessionToken(payload: { id: string; uid?: string; email: s
   return `${header}.${body}.${signature}`;
 }
 
-export function verifySessionToken(token: string): { uid: string; id: string; email: string; role: string; name?: string } | null {
+export function verifySessionToken(token: string): { 
+  uid: string; 
+  id: string; 
+  email: string; 
+  role: string; 
+  name?: string;
+  sid?: string;
+  tokenVersion?: number;
+  iat?: number;
+} | null {
   try {
     if (!token || typeof token !== 'string') return null;
     const parts = token.split('.');
@@ -2885,11 +3353,109 @@ export function verifySessionToken(token: string): { uid: string; id: string; em
       id: data.id || data.uid,
       email: data.email,
       role: data.role,
-      name: data.name
+      name: data.name,
+      sid: data.sid,
+      tokenVersion: typeof data.tokenVersion === 'number' ? data.tokenVersion : 1,
+      iat: data.iat
     };
   } catch {
     return null;
   }
+}
+
+/**
+ * Server-Side Session Invalidation Validator:
+ * Validates token integrity and guarantees that password changes invalidate
+ * all other active devices/sessions immediately.
+ */
+export async function validateUserSession(token: string): Promise<{
+  valid: boolean;
+  code?: string;
+  message?: string;
+  user?: any;
+  sessionData?: any;
+}> {
+  if (!token || typeof token !== 'string') {
+    return {
+      valid: false,
+      code: 'NO_TOKEN',
+      message: 'No authentication token provided.'
+    };
+  }
+
+  const sessionData = verifySessionToken(token);
+  let uid = sessionData?.uid || sessionData?.id || '';
+  let email = (sessionData?.email || '').toLowerCase();
+
+  if (!sessionData && adminAuth) {
+    try {
+      const decoded = await adminAuth.verifyIdToken(token, true); // checkRevoked = true
+      uid = decoded.uid;
+      email = (decoded.email || '').toLowerCase();
+    } catch (fbErr: any) {
+      if (fbErr.code === 'auth/id-token-revoked' || (fbErr.message && fbErr.message.includes('revoked'))) {
+        return {
+          valid: false,
+          code: 'SESSION_EXPIRED_PASSWORD_CHANGED',
+          message: 'Your session has expired because your password was changed. Please log in again.'
+        };
+      }
+    }
+  }
+
+  if (!uid && !email) {
+    return {
+      valid: false,
+      code: 'INVALID_TOKEN',
+      message: 'Invalid or expired session. Please log in again.'
+    };
+  }
+
+  const user = uid ? await findUserById(uid) : await findUserByEmail(email);
+  if (!user) {
+    return {
+      valid: false,
+      code: 'USER_NOT_FOUND',
+      message: 'User account not found.'
+    };
+  }
+
+  // Enforce Server-Side Session Invalidation (When password was changed)
+  if (user.passwordChangedAt) {
+    const requiredVersion = user.tokenVersion || 1;
+    const tokenVer = sessionData?.tokenVersion ?? 0;
+    const currentValidSid = user.currentValidSid;
+
+    // Check if this token matches the active session that changed the password
+    const isCurrentSession = currentValidSid && sessionData?.sid && sessionData.sid === currentValidSid;
+    
+    if (!isCurrentSession) {
+      if (tokenVer < requiredVersion) {
+        return {
+          valid: false,
+          code: 'SESSION_EXPIRED_PASSWORD_CHANGED',
+          message: 'Your session has expired because your password was changed. Please log in again.'
+        };
+      }
+
+      if (sessionData?.iat) {
+        const changedSec = Math.floor(new Date(user.passwordChangedAt).getTime() / 1000);
+        if (sessionData.iat < changedSec) {
+          return {
+            valid: false,
+            code: 'SESSION_EXPIRED_PASSWORD_CHANGED',
+            message: 'Your session has expired because your password was changed. Please log in again.'
+          };
+        }
+      }
+    }
+  }
+
+  return {
+    valid: true,
+    user,
+    sessionData: sessionData || { uid, email, role: user.role, name: user.name }
+  };
 }
 
 export async function requireAdminAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
@@ -2918,6 +3484,16 @@ export async function requireAdminAuth(req: express.Request, res: express.Respon
   }
 
   try {
+    const sessionValidation = await validateUserSession(token);
+    if (!sessionValidation.valid && sessionValidation.code === 'SESSION_EXPIRED_PASSWORD_CHANGED') {
+      return res.status(401).json({
+        success: false,
+        code: 'SESSION_EXPIRED_PASSWORD_CHANGED',
+        error: sessionValidation.message,
+        message: sessionValidation.message
+      });
+    }
+
     let verifiedEmail = '';
     let verifiedUid = '';
     let isAdmin = false;
@@ -2978,7 +3554,7 @@ export async function requireAdminAuth(req: express.Request, res: express.Respon
       });
       return res.status(403).json({
         success: false,
-        error: 'Forbidden: Insufficient privileges. Only the designated marketplace owner (zulqarnain.ztoz@gmail.com) can access this control panel.'
+        error: 'Forbidden: Insufficient privileges. Only designated marketplace administrators (zzstorebyzul@gmail.com, zentor.admin@gmail.com) can access this control panel.'
       });
     }
 
@@ -3028,40 +3604,28 @@ export async function requireAuth(req: express.Request, res: express.Response, n
   }
 
   try {
-    let sessionUser = verifySessionToken(token);
-    let verifiedUid = sessionUser?.uid || sessionUser?.id || '';
-    let verifiedEmail = (sessionUser?.email || '').toLowerCase();
-    let verifiedRole = sessionUser?.role || 'customer';
-    let verifiedName = sessionUser?.name || 'User';
-
-    if (!sessionUser && adminAuth) {
-      try {
-        const decoded = await adminAuth.verifyIdToken(token);
-        verifiedUid = decoded.uid;
-        verifiedEmail = (decoded.email || '').toLowerCase();
-        verifiedRole = decoded.role || 'customer';
-        verifiedName = decoded.name || 'User';
-      } catch {
-        // ignore
-      }
+    const sessionValidation = await validateUserSession(token);
+    if (!sessionValidation.valid) {
+      return res.status(401).json({
+        success: false,
+        code: sessionValidation.code || 'UNAUTHORIZED',
+        error: sessionValidation.message,
+        message: sessionValidation.message
+      });
     }
 
-    if (!verifiedUid && !verifiedEmail) {
-      return res.status(401).json({ success: false, error: 'Invalid or expired session token.' });
-    }
-
-    // Lookup user in DB/memory
-    const dbUser = users.find(u => (u.id === verifiedUid || u.uid === verifiedUid || (u.email && u.email.toLowerCase() === verifiedEmail)));
-    const isAdmin = isAuthorizedAdminEmail(verifiedEmail) || verifiedRole === 'admin' || dbUser?.role === 'admin';
+    const dbUser = sessionValidation.user;
+    const verifiedEmail = (dbUser?.email || '').toLowerCase();
+    const isAdmin = isAuthorizedAdminEmail(verifiedEmail) || dbUser?.role === 'admin';
 
     (req as any).user = {
-      id: verifiedUid || dbUser?.id || 'user-' + Date.now(),
-      uid: verifiedUid || dbUser?.uid || 'user-' + Date.now(),
+      id: dbUser.id || dbUser.uid || 'user-' + Date.now(),
+      uid: dbUser.uid || dbUser.id || 'user-' + Date.now(),
       email: verifiedEmail,
-      name: dbUser?.name || verifiedName,
-      role: isAdmin ? 'admin' : (dbUser?.role || verifiedRole),
-      sellerStatus: dbUser?.sellerStatus,
-      storeId: dbUser?.storeId,
+      name: dbUser.name || 'User',
+      role: isAdmin ? 'admin' : (dbUser.role || 'customer'),
+      sellerStatus: dbUser.sellerStatus,
+      storeId: dbUser.storeId,
       isAdmin
     };
 
@@ -3083,31 +3647,20 @@ export async function requireSellerOrAdminAuth(req: express.Request, res: expres
   }
 
   try {
-    let sessionUser = verifySessionToken(token);
-    let verifiedUid = sessionUser?.uid || sessionUser?.id || '';
-    let verifiedEmail = (sessionUser?.email || '').toLowerCase();
-    let verifiedRole = sessionUser?.role || 'customer';
-    let verifiedName = sessionUser?.name || 'User';
-
-    if (!sessionUser && adminAuth) {
-      try {
-        const decoded = await adminAuth.verifyIdToken(token);
-        verifiedUid = decoded.uid;
-        verifiedEmail = (decoded.email || '').toLowerCase();
-        verifiedRole = decoded.role || 'customer';
-        verifiedName = decoded.name || 'User';
-      } catch {
-        // ignore
-      }
+    const sessionValidation = await validateUserSession(token);
+    if (!sessionValidation.valid) {
+      return res.status(401).json({
+        success: false,
+        code: sessionValidation.code || 'UNAUTHORIZED',
+        error: sessionValidation.message,
+        message: sessionValidation.message
+      });
     }
 
-    if (!verifiedUid && !verifiedEmail) {
-      return res.status(401).json({ success: false, error: 'Invalid or expired session token.' });
-    }
-
-    const cleanEmail = verifiedEmail.toLowerCase();
-    const dbUser = users.find(u => (u.id === verifiedUid || u.uid === verifiedUid || (u.email && u.email.toLowerCase() === cleanEmail)));
-    const isAdmin = isAuthorizedAdminEmail(cleanEmail) || verifiedRole === 'admin' || dbUser?.role === 'admin';
+    const dbUser = sessionValidation.user;
+    const verifiedUid = dbUser.id || dbUser.uid;
+    const cleanEmail = (dbUser.email || '').toLowerCase();
+    const isAdmin = isAuthorizedAdminEmail(cleanEmail) || dbUser.role === 'admin';
 
     // Find if user has a store
     const userStore = sellerStores.find(s => 
@@ -3117,7 +3670,7 @@ export async function requireSellerOrAdminAuth(req: express.Request, res: expres
       (s.sellerEmail && s.sellerEmail.toLowerCase() === cleanEmail)
     );
 
-    const isSeller = isAdmin || verifiedRole === 'seller' || dbUser?.role === 'seller' || (userStore && userStore.status === 'approved');
+    const isSeller = isAdmin || dbUser.role === 'seller' || (userStore && userStore.status === 'approved');
 
     if (!isAdmin && !isSeller) {
       return res.status(403).json({
@@ -3130,7 +3683,7 @@ export async function requireSellerOrAdminAuth(req: express.Request, res: expres
       id: verifiedUid || dbUser?.id || 'user-' + Date.now(),
       uid: verifiedUid || dbUser?.uid || 'user-' + Date.now(),
       email: cleanEmail,
-      name: dbUser?.name || verifiedName,
+      name: dbUser?.name || 'Seller',
       role: isAdmin ? 'admin' : 'seller',
       sellerStatus: dbUser?.sellerStatus || (userStore ? userStore.status : 'none'),
       storeId: userStore?.id || dbUser?.storeId,
@@ -3562,7 +4115,7 @@ app.post('/api/orders', async (req, res) => {
             </div>
           `;
           logEmail(
-            storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com',
+            storeSettings.adminEmail || 'zentor.admin@gmail.com',
             `⚠️ Low Stock Alert: ${found.name} (${found.stock} left)`,
             lowStockText,
             lowStockHtml,
@@ -3611,7 +4164,7 @@ app.post('/api/orders', async (req, res) => {
       const adminEmailHtml = generateAdminSalesEmailHtml(newOrder);
 
       logEmail(
-        storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com',
+        storeSettings.adminEmail || 'zentor.admin@gmail.com',
         adminEmailSubject,
         adminEmailBody,
         adminEmailHtml,
@@ -3622,7 +4175,7 @@ app.post('/api/orders', async (req, res) => {
       recordEmailEventOnOrder(newOrder, {
         eventId: 'evt-' + Date.now() + '-adm',
         eventType: 'ORDER_ADMIN_ALERT',
-        recipient: storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com',
+        recipient: storeSettings.adminEmail || 'zentor.admin@gmail.com',
         status: 'Sent',
         sentAt: new Date().toISOString(),
         idempotencyKey: adminKey,
@@ -3642,7 +4195,7 @@ app.post('/api/orders', async (req, res) => {
           `CONFIRM ORDER LINK: ${confirmationUrl}\n\n` +
           `Grand Total: PKR ${Number(grandTotal).toLocaleString()}\n` +
           `Delivery Address: ${customer.address}, ${customer.city}\n\n` +
-          `Helpline: ${storeSettings.contactPhone || '03319060667'} | WhatsApp: ${storeSettings.whatsappNumber || '+923319060667'}`;
+          `Helpline: ${storeSettings.contactPhone || '03015973935'} | WhatsApp: ${storeSettings.whatsappNumber || '+923015973935'}`;
 
         const customerHtml = generateOrderCreatedConfirmationRequestEmailHtml(newOrder, confirmationUrl);
 
@@ -3681,7 +4234,7 @@ app.post('/api/orders', async (req, res) => {
         (storeName && s.storeName && s.storeName.toLowerCase() === storeName.toLowerCase())
       );
 
-      const storeEmail = item.storeEmail || item.ownerEmail || prod?.sellerEmail || matchedStore?.email || matchedStore?.ownerEmail || (storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com');
+      const storeEmail = item.storeEmail || item.ownerEmail || prod?.sellerEmail || matchedStore?.email || matchedStore?.ownerEmail || (storeSettings.adminEmail || 'zentor.admin@gmail.com');
       const commissionRate = matchedStore?.commissionRate || 5;
 
       const groupKey = storeId || storeName;
@@ -3697,7 +4250,7 @@ app.post('/api/orders', async (req, res) => {
     }
 
     for (const [sKey, storeData] of storeMap.entries()) {
-      const vendorEmail = storeData.email || storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com';
+      const vendorEmail = storeData.email || storeSettings.adminEmail || 'zentor.admin@gmail.com';
       const vendorKey = `ORDER_VENDOR_${sKey}_${orderId}`;
       
       if (vendorEmail && vendorEmail !== storeSettings.adminEmail && !hasEmailEvent(newOrder, 'ORDER_VENDOR_ALERT', vendorKey)) {
@@ -3800,7 +4353,7 @@ app.post('/api/orders/confirm', async (req, res) => {
         `Your order has been verified and is now in warehouse processing. We will dispatch your parcel via express courier within 2-4 business days.\n\n` +
         `Grand Total: PKR ${(Number(order.grandTotal) || 0).toLocaleString()}\n` +
         `Delivery Destination: ${order.customer.address}, ${order.customer.city}\n\n` +
-        `Helpline: ${storeSettings.contactPhone || '03319060667'} | WhatsApp: ${storeSettings.whatsappNumber || '+923319060667'}`;
+        `Helpline: ${storeSettings.contactPhone || '03015973935'} | WhatsApp: ${storeSettings.whatsappNumber || '+923015973935'}`;
 
       const thankYouHtml = generateCustomerReceiptEmailHtml(order);
 
@@ -3829,7 +4382,7 @@ app.post('/api/orders/confirm', async (req, res) => {
     const adminConfKey = `ORDER_ADMIN_CONFIRMED_${orderId}`;
     if (!hasEmailEvent(order, 'ORDER_ADMIN_CONFIRMED', adminConfKey)) {
       logEmail(
-        storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com',
+        storeSettings.adminEmail || 'zentor.admin@gmail.com',
         `✅ Customer Confirmed Order #${orderId} (${order.customer.city})`,
         `Assalam-o-Alaikum Admin,\n\nCustomer ${order.customer.fullName} has confirmed Order #${orderId}.\n\nConfirmed at: ${order.confirmation.confirmedAt}\nDelivery: ${order.customer.address}, ${order.customer.city}\nTotal: PKR ${(Number(order.grandTotal) || 0).toLocaleString()}`,
         undefined,
@@ -3840,7 +4393,7 @@ app.post('/api/orders/confirm', async (req, res) => {
       recordEmailEventOnOrder(order, {
         eventId: 'evt-' + Date.now() + '-admconf',
         eventType: 'ORDER_ADMIN_CONFIRMED',
-        recipient: storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com',
+        recipient: storeSettings.adminEmail || 'zentor.admin@gmail.com',
         status: 'Sent',
         sentAt: new Date().toISOString(),
         idempotencyKey: adminConfKey,
@@ -3915,7 +4468,7 @@ app.post('/api/orders/:id/manual-confirm', requireAdminAuth, async (req, res) =>
         `Your order #${order.orderId} with ${storeSettings.storeName || 'Zentor Marketplace'} has been verified and confirmed.\n\n` +
         `Grand Total: PKR ${(Number(order.grandTotal) || 0).toLocaleString()}\n` +
         `Delivery Destination: ${order.customer.address}, ${order.customer.city}\n\n` +
-        `Helpline: ${storeSettings.contactPhone || '03319060667'} | WhatsApp: ${storeSettings.whatsappNumber || '+923319060667'}`;
+        `Helpline: ${storeSettings.contactPhone || '03015973935'} | WhatsApp: ${storeSettings.whatsappNumber || '+923015973935'}`;
 
       const thankYouHtml = generateCustomerReceiptEmailHtml(order);
 
@@ -4055,7 +4608,7 @@ app.post('/api/orders/:id/send-dispatch-email', requireAdminAuth, async (req, re
       `${order.trackingUrl ? `Track Shipment: ${order.trackingUrl}\n` : ''}` +
       `Grand Total: PKR ${(Number(order.grandTotal) || 0).toLocaleString()}\n` +
       `Delivery Destination: ${order.customer?.address || ''}, ${order.customer?.city || ''}\n\n` +
-      `Helpline: ${storeSettings.contactPhone || '03319060667'} | WhatsApp: ${storeSettings.whatsappNumber || '+923319060667'}`;
+      `Helpline: ${storeSettings.contactPhone || '03015973935'} | WhatsApp: ${storeSettings.whatsappNumber || '+923015973935'}`;
 
     const dispatchHtml = generateOrderDispatchedEmailHtml(order);
 
@@ -4263,7 +4816,7 @@ app.put('/api/orders/:id/status', requireAdminAuth, async (req, res) => {
 
       // Status change admin alert
       logEmail(
-        storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com',
+        storeSettings.adminEmail || 'zentor.admin@gmail.com',
         `Order #${order.orderId} Status: ${orderStatus}`,
         `Order #${order.orderId} for ${order.customer.fullName} is now ${orderStatus}. ${trackingMsg}\nNote: ${note || 'None'}`,
         undefined,
@@ -4379,7 +4932,7 @@ app.post('/api/orders/:id/resend-customer-receipt', requireAdminAuth, async (req
       `Delivery Destination: ${order.customer?.address || ''}, ${order.customer?.city || ''}\n` +
       `Payment Method: ${(order.paymentMethod || 'COD').toUpperCase()}\n\n` +
       `Items:\n${itemsSummary}\n\n` +
-      `Helpline: ${storeSettings.contactPhone || '03319060667'} | WhatsApp: ${storeSettings.whatsappNumber || '+923319060667'}`;
+      `Helpline: ${storeSettings.contactPhone || '03015973935'} | WhatsApp: ${storeSettings.whatsappNumber || '+923015973935'}`;
 
     const customerHtml = generateCustomerReceiptEmailHtml(order);
     const log = await logAndSendEmail(recipient, customerSubject, customerBody, customerHtml, 'CustomerReceiptResend');
@@ -4402,7 +4955,7 @@ app.post('/api/orders/:id/resend-admin-alert', requireAdminAuth, async (req, res
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
 
-    const recipient = storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com';
+    const recipient = storeSettings.adminEmail || 'zentor.admin@gmail.com';
     const itemsSummary = (order.items || []).map((i: any) => `  • ${i.name} (Qty: ${i.quantity || 1}) - PKR ${((Number(i.price) || 0) * (i.quantity || 1)).toLocaleString()}`).join('\n');
     const adminEmailSubject = `🛍️ [SALE ALERT] Order #${order.orderId} - PKR ${(Number(order.grandTotal) || 0).toLocaleString()} (${order.customer?.city || 'Pakistan'})`;
     const adminEmailBody = `Assalam-o-Alaikum Zentor Admin,\n\nOrder #${order.orderId} alert copy:\n\nCustomer: ${order.customer?.fullName}\nMobile: ${order.customer?.mobile}\nCity: ${order.customer?.city}\n\nItems:\n${itemsSummary}\n\nGrand Total: PKR ${(Number(order.grandTotal) || 0).toLocaleString()}`;
@@ -4437,7 +4990,7 @@ app.post('/api/orders/:id/resend-vendor-alerts', requireAdminAuth, async (req, r
       const storeId = item.storeId || prod?.storeId || '';
       const storeName = item.storeName || prod?.sellerName || prod?.storeName || 'Official Zentor Store';
       const matchedStore = sellerStores.find(s => (storeId && s.id === storeId) || (storeName && s.storeName && s.storeName.toLowerCase() === storeName.toLowerCase()));
-      const storeEmail = item.storeEmail || item.ownerEmail || prod?.sellerEmail || matchedStore?.email || matchedStore?.ownerEmail || (storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com');
+      const storeEmail = item.storeEmail || item.ownerEmail || prod?.sellerEmail || matchedStore?.email || matchedStore?.ownerEmail || (storeSettings.adminEmail || 'zentor.admin@gmail.com');
       const commissionRate = matchedStore?.commissionRate || 5;
 
       const groupKey = storeId || storeName;
@@ -4448,7 +5001,7 @@ app.post('/api/orders/:id/resend-vendor-alerts', requireAdminAuth, async (req, r
     }
 
     for (const [, storeData] of storeMap.entries()) {
-      const vendorEmail = storeData.email || storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com';
+      const vendorEmail = storeData.email || storeSettings.adminEmail || 'zentor.admin@gmail.com';
       const vendorSubject = `📦 [VENDOR SALE COPY] Order #${order.orderId} - ${storeData.storeName}`;
       const vendorBody = `Assalam-o-Alaikum ${storeData.storeName},\n\nOrder #${order.orderId} fulfillment copy:\n` +
         `Customer: ${order.customer?.fullName} (${order.customer?.city})\n` +
@@ -5086,7 +5639,7 @@ app.post('/api/auth/login', async (req, res) => {
           uid: userId,
           name: cleanEmail.includes('zulqarnain') ? 'Muhammad Zulqarnain' : 'Zentor Admin',
           email: cleanEmail,
-          phone: '03319060667',
+          phone: '03015973935',
           registrationNumber: 'ZNT-ADMIN-001',
           role: 'admin',
           isEmailVerified: true,
@@ -5234,7 +5787,7 @@ app.post('/api/auth/google-sync', async (req, res) => {
         uid: uid,
         name: cleanName,
         email: cleanEmail,
-        phone: isAdmin ? '03319060667' : '',
+        phone: isAdmin ? '03015973935' : '',
         role: isAdmin ? 'admin' : 'customer',
         registrationNumber: isAdmin ? ('ZNT-ADMIN-' + cleanEmail.slice(0, 4).toUpperCase()) : generateRegistrationNumber(),
         isEmailVerified: true,
@@ -5345,7 +5898,7 @@ app.post('/api/auth/register-sync', async (req, res) => {
   }
 });
 
-// Auth profile retrieval
+// Auth profile retrieval with Server-Side Session Invalidation Verification
 app.get('/api/auth/me', async (req, res) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -5355,97 +5908,43 @@ app.get('/api/auth/me', async (req, res) => {
   const token = authHeader.split(' ')[1];
 
   try {
-    let uid = '';
-    let email = '';
-    let role = 'customer';
-    let name = '';
-
-    // 1. Check custom session token first
-    const sessionData = verifySessionToken(token);
-    if (sessionData) {
-      uid = sessionData.uid;
-      email = sessionData.email;
-      role = sessionData.role;
-      name = sessionData.name || '';
-    }
-
-    // 2. Check Firebase Admin token if not session token
-    if (!uid && adminAuth) {
-      try {
-        const decoded = await adminAuth.verifyIdToken(token);
-        uid = decoded.uid;
-        email = decoded.email || '';
-      } catch {
-        // Fallback for mock/local tokens
-      }
-    }
-
-    if (uid) {
-      const userData = await findUserById(uid);
-      if (userData) {
-        let storeData = null;
-        const cleanUserEmail = (userData.email || '').trim().toLowerCase();
-        const userStores = sellerStores.filter(s =>
-          ((s.sellerId && (s.sellerId === userData.id || s.sellerId === cleanUserEmail)) ||
-           (s.ownerId && (s.ownerId === userData.id || s.ownerId === cleanUserEmail)) ||
-           (s.email && s.email.toLowerCase() === cleanUserEmail) ||
-           (s.sellerEmail && s.sellerEmail.toLowerCase() === cleanUserEmail)) &&
-          s.status === 'approved' && s.isActive !== false
-        );
-
-        if (userStores.length > 0) {
-          storeData = userStores[0];
-        } else if (userData.storeId && firestoreDb) {
-          try {
-            const storeDoc = await firestoreDb.collection('sellerStores').doc(userData.storeId).get();
-            if (storeDoc && storeDoc.exists) storeData = storeDoc.data();
-          } catch {}
-        }
-        if (isAuthorizedAdminEmail(userData.email)) {
-          userData.role = 'admin';
-        }
-        const { passwordHash: _ph, salt: _s, ...safeUserData } = userData;
-        return res.json({ success: true, user: safeUserData, store: storeData, stores: userStores });
-      }
-    }
-
-    if (email) {
-      const userByEmail = await findUserByEmail(email);
-      if (userByEmail) {
-        if (isAuthorizedAdminEmail(userByEmail.email)) {
-          userByEmail.role = 'admin';
-        }
-        const cleanUserEmail = (userByEmail.email || '').trim().toLowerCase();
-        const userStores = sellerStores.filter(s =>
-          ((s.sellerId && (s.sellerId === userByEmail.id || s.sellerId === cleanUserEmail)) ||
-           (s.ownerId && (s.ownerId === userByEmail.id || s.ownerId === cleanUserEmail)) ||
-           (s.email && s.email.toLowerCase() === cleanUserEmail) ||
-           (s.sellerEmail && s.sellerEmail.toLowerCase() === cleanUserEmail)) &&
-          s.status === 'approved' && s.isActive !== false
-        );
-        const { passwordHash: _ph, salt: _s, ...safeUserData } = userByEmail;
-        return res.json({ success: true, user: safeUserData, store: userStores[0] || null, stores: userStores });
-      }
-
-      const isAdmin = isAuthorizedAdminEmail(email) || role === 'admin';
-      return res.json({
-        success: true,
-        user: {
-          id: uid || 'user-1',
-          uid: uid || 'user-1',
-          email: email,
-          name: name || (email.includes('zulqarnain') ? 'Muhammad Zulqarnain' : 'Zentor Customer'),
-          role: isAdmin ? 'admin' : 'customer',
-          isEmailVerified: true,
-          createdAt: new Date().toISOString()
-        },
-        stores: isAdmin ? sellerStores.filter(s => s.status === 'approved') : []
+    const sessionValidation = await validateUserSession(token);
+    if (!sessionValidation.valid) {
+      return res.status(401).json({
+        success: false,
+        code: sessionValidation.code || 'SESSION_EXPIRED',
+        message: sessionValidation.message || 'Your session has expired. Please log in again.'
       });
     }
 
-    res.status(401).json({ success: false, message: 'Session expired. Please sign in again.' });
+    const userData = sessionValidation.user;
+    if (isAuthorizedAdminEmail(userData.email)) {
+      userData.role = 'admin';
+    }
+
+    let storeData = null;
+    const cleanUserEmail = (userData.email || '').trim().toLowerCase();
+    const userStores = sellerStores.filter(s =>
+      ((s.sellerId && (s.sellerId === userData.id || s.sellerId === cleanUserEmail)) ||
+       (s.ownerId && (s.ownerId === userData.id || s.ownerId === cleanUserEmail)) ||
+       (s.email && s.email.toLowerCase() === cleanUserEmail) ||
+       (s.sellerEmail && s.sellerEmail.toLowerCase() === cleanUserEmail)) &&
+      s.status === 'approved' && s.isActive !== false
+    );
+
+    if (userStores.length > 0) {
+      storeData = userStores[0];
+    } else if (userData.storeId && firestoreDb) {
+      try {
+        const storeDoc = await firestoreDb.collection('sellerStores').doc(userData.storeId).get();
+        if (storeDoc && storeDoc.exists) storeData = storeDoc.data();
+      } catch {}
+    }
+
+    const { passwordHash: _ph, salt: _s, ...safeUserData } = userData;
+    return res.json({ success: true, user: safeUserData, store: storeData, stores: userStores });
   } catch (err: any) {
-    res.status(401).json({ success: false, message: 'Invalid token' });
+    return res.status(401).json({ success: false, message: err.message || 'Invalid or expired session' });
   }
 });
 
@@ -5753,30 +6252,48 @@ app.post('/api/auth/reset-password', async (req, res) => {
 
     await saveUserDoc(userDocData);
 
+    // Invalidate all prior sessions on password reset
+    const nowIso = new Date().toISOString();
+    userDocData.passwordChangedAt = nowIso;
+    userDocData.tokenVersion = (userDocData.tokenVersion || 1) + 1;
+    const newCurrentSid = 'sid_' + crypto.randomUUID();
+    userDocData.currentValidSid = newCurrentSid;
+
+    await saveUserDoc(userDocData);
+
+    // Invalidate Firebase Auth refresh tokens if Firebase Admin is connected
+    if (adminAuth && (userDocData.id || userDocData.uid)) {
+      try {
+        await adminAuth.revokeRefreshTokens(userDocData.id || userDocData.uid);
+      } catch {}
+    }
+
     // 2. Mark reset token as used and clean up
     resetRecord.used = true;
     await deletePasswordReset(cleanEmail);
 
     // 3. Dispatch Password Changed Security Email
-    const confirmSubject = `✅ Security Notice: Your Zentor Password Was Changed`;
-    const confirmBody = `Assalam-o-Alaikum ${userDocData.name},\n\nThe password for your Zentor Marketplace account (${cleanEmail}) was successfully changed on ${new Date().toLocaleString()}.\n\nIf you did not make this change, please contact Zentor Support immediately.`;
+    const confirmSubject = `🛡️ Security Notice: Your Zentor Password Was Changed`;
+    const confirmBody = `Assalam-o-Alaikum ${userDocData.name},\n\nThe password for your Zentor Marketplace account (${cleanEmail}) was successfully changed on ${new Date().toLocaleString('en-US', { timeZone: 'Asia/Karachi' })} PKT.\n\nAll other active sessions and devices have been logged out immediately for your security.\n\nIf you did not make this change, please contact Zentor Support immediately.`;
     const confirmHtml = generatePasswordChangedEmailHtml(userDocData.name || 'Valued User', cleanEmail);
     logAndSendEmail(cleanEmail, confirmSubject, confirmBody, confirmHtml, 'PasswordChangeNotice', `PWD_CHANGED_${cleanEmail}_${Date.now()}`).catch(console.error);
 
-    // 4. Create seamless session token
+    // 4. Create seamless session token with new session ID
     const tokenStr = createSessionToken({
       id: userDocData.id || userDocData.uid,
       uid: userDocData.uid || userDocData.id,
       email: cleanEmail,
       role: userDocData.role || (isAdmin ? 'admin' : 'customer'),
-      name: userDocData.name || 'User'
+      name: userDocData.name || 'User',
+      sid: newCurrentSid,
+      tokenVersion: userDocData.tokenVersion
     });
 
     const { passwordHash: _ph, salt: _s, ...safeUser } = userDocData;
 
     return res.json({
       success: true,
-      message: 'Password has been successfully reset! You are now logged in.',
+      message: 'Password has been successfully reset! All prior sessions have been invalidated for security, and you are now logged in.',
       token: tokenStr,
       user: safeUser
     });
@@ -5794,26 +6311,17 @@ app.post('/api/auth/change-password', async (req, res) => {
   }
 
   const token = authHeader.split(' ')[1];
-  let uid = '';
-  let email = '';
-
-  const sessionData = verifySessionToken(token);
-  if (sessionData) {
-    uid = sessionData.uid;
-    email = sessionData.email;
-  } else if (adminAuth) {
-    try {
-      const decoded = await adminAuth.verifyIdToken(token);
-      uid = decoded.uid;
-      email = decoded.email || '';
-    } catch {}
-  }
-
-  if (!uid && !email) {
-    return res.status(401).json({ success: false, message: 'Invalid or expired session. Please sign in again.' });
-  }
 
   try {
+    const sessionValidation = await validateUserSession(token);
+    if (!sessionValidation.valid) {
+      return res.status(401).json({
+        success: false,
+        code: sessionValidation.code || 'UNAUTHORIZED',
+        message: sessionValidation.message || 'Invalid or expired session. Please sign in again.'
+      });
+    }
+
     const { oldPassword, newPassword } = req.body || {};
     if (!oldPassword || !newPassword) {
       return res.status(400).json({ success: false, message: 'Current password and new password are required.' });
@@ -5823,14 +6331,7 @@ app.post('/api/auth/change-password', async (req, res) => {
       return res.status(400).json({ success: false, message: 'New password must be at least 6 characters long.' });
     }
 
-    let user = uid ? await findUserById(uid) : null;
-    if (!user && email) {
-      user = await findUserByEmail(email);
-    }
-
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'User account not found.' });
-    }
+    const user = sessionValidation.user;
 
     // Verify current password if user has passwordHash
     if (user.passwordHash && user.salt) {
@@ -5842,23 +6343,56 @@ app.post('/api/auth/change-password', async (req, res) => {
 
     // Hash and store new password
     const { hash: passwordHash, salt } = hashPassword(newPassword);
+    const nowIso = new Date().toISOString();
     user.passwordHash = passwordHash;
     user.salt = salt;
     user.mustChangePassword = false;
     user.hasTemporaryPassword = false;
-    user.updatedAt = new Date().toISOString();
+    user.updatedAt = nowIso;
+    user.passwordChangedAt = nowIso;
+    user.tokenVersion = (user.tokenVersion || 1) + 1;
+
+    // Server-Side Session Invalidation:
+    // Generate a fresh unique session ID for this authenticated session,
+    // thereby immediately invalidating all other devices/sessions across the platform.
+    const newCurrentSid = 'sid_' + crypto.randomUUID();
+    user.currentValidSid = newCurrentSid;
 
     await saveUserDoc(user);
 
+    // Invalidate Firebase Auth refresh tokens if Firebase Admin is connected
+    if (adminAuth && (user.id || user.uid)) {
+      try {
+        await adminAuth.revokeRefreshTokens(user.id || user.uid);
+      } catch (fbErr: any) {
+        console.warn('[Session Invalidation] Firebase revokeRefreshTokens note:', fbErr.message);
+      }
+    }
+
+    // Issue fresh replacement session token for the current device
+    const newSessionToken = createSessionToken({
+      id: user.id || user.uid,
+      uid: user.id || user.uid,
+      email: user.email,
+      role: user.role || 'customer',
+      name: user.name,
+      sid: newCurrentSid,
+      tokenVersion: user.tokenVersion
+    });
+
     // Send confirmation email
-    const confirmSubject = `✅ Security Notice: Your Zentor Password Was Changed`;
-    const confirmBody = `Assalam-o-Alaikum ${user.name},\n\nYour account password was successfully updated from your account settings on ${new Date().toLocaleString()}.\n\nBest Regards,\nZentor Team`;
+    const confirmSubject = `🛡️ Security Notice: Your Zentor Password Was Changed`;
+    const confirmBody = `Assalam-o-Alaikum ${user.name},\n\nYour account password was successfully updated on ${new Date().toLocaleString('en-US', { timeZone: 'Asia/Karachi' })} PKT.\n\nAll other active sessions and devices have been logged out immediately for your protection.\n\nIf you did not make this change, please contact support immediately at support@zentor.pk.`;
     const confirmHtml = generatePasswordChangedEmailHtml(user.name || 'Valued User', user.email);
     logAndSendEmail(user.email, confirmSubject, confirmBody, confirmHtml, 'PasswordChangeNotice', `PWD_CHANGED_${user.email}_${Date.now()}`).catch(console.error);
 
+    const { passwordHash: _ph, salt: _s, ...safeUser } = user;
+
     return res.json({
       success: true,
-      message: 'Password updated successfully!'
+      message: 'Password updated successfully! All other active sessions and devices have been logged out for security.',
+      token: newSessionToken,
+      user: safeUser
     });
   } catch (err: any) {
     console.error('Change password error:', err);
@@ -5871,7 +6405,7 @@ app.post('/api/auth/change-password', async (req, res) => {
 // =========================================================================
 
 app.get('/api/categories', (req, res) => {
-  res.json({ success: true, categories });
+  res.json({ success: true, categories, catalog: CATEGORY_CATALOG });
 });
 
 app.post('/api/categories', requireAdminAuth, async (req, res) => {
@@ -5984,11 +6518,35 @@ app.get('/api/settings', (req, res) => {
   res.json({ success: true, settings: sanitized });
 });
 
-app.put('/api/settings', requireAdminAuth, async (req, res) => {
+const handleSaveSettingsEndpoint = async (req: any, res: any) => {
   const updates = { ...req.body };
   // If smtpPass was not changed (placeholder passed), keep existing
   if (updates.smtpPass === '********') {
     delete updates.smtpPass;
+  }
+
+  // Ensure port and SSL/TLS alignment
+  if (updates.smtpPort !== undefined) {
+    const p = parseInt(String(updates.smtpPort), 10);
+    if (!isNaN(p)) {
+      updates.smtpPort = p;
+      if (p === 465) {
+        updates.smtpSecure = true;
+      } else if (p === 587 || p === 25 || p === 2525) {
+        updates.smtpSecure = false;
+      }
+    }
+  }
+
+  // Sanitize email fields if legacy zzstorebyzul was passed
+  if (updates.adminEmail === 'zzstorebyzul@gmail.com') {
+    updates.adminEmail = 'zentor.admin@gmail.com';
+  }
+  if (updates.smtpUser === 'zzstorebyzul@gmail.com') {
+    updates.smtpUser = 'zentor.admin@gmail.com';
+  }
+  if (typeof updates.smtpFrom === 'string' && updates.smtpFrom.includes('zzstorebyzul@gmail.com')) {
+    updates.smtpFrom = updates.smtpFrom.replace('zzstorebyzul@gmail.com', updates.smtpUser || 'zentor.admin@gmail.com');
   }
   
   storeSettings = { ...storeSettings, ...updates };
@@ -6006,7 +6564,10 @@ app.put('/api/settings', requireAdminAuth, async (req, res) => {
   });
 
   res.json({ success: true, settings: storeSettings, message: 'Settings saved successfully' });
-});
+};
+
+app.put('/api/settings', requireAdminAuth, handleSaveSettingsEndpoint);
+app.post('/api/settings', requireAdminAuth, handleSaveSettingsEndpoint);
 
 // =========================================================================
 // 6. MULTI-VENDOR SELLER PLATFORM & DATA ISOLATION ENGINE
@@ -6020,20 +6581,20 @@ const defaultAdminStore: any = {
   sellerId: ADMIN_SELLER_ID,
   ownerId: ADMIN_SELLER_ID,
   sellerName: 'Muhammad Zulqarnain',
-  sellerEmail: 'zulqarnain.ztoz@gmail.com',
+  sellerEmail: 'zentor.admin@gmail.com',
   storeName: 'Zentor Official Store',
   slug: 'zentor-official-store',
-  tagline: "Pakistan's Flagship Verified Electronics & Laptops Store",
-  description: 'Official direct flagship store of Zentor Marketplace. 100% Genuine, tested, and certified products with 7-Day checking warranty.',
+  tagline: "Pakistan's Flagship Verified Multi-Category Mega Marketplace",
+  description: 'Official direct flagship store of Zentor Marketplace. 100% genuine, premium catalog across all departments with 7-Day checking warranty.',
   logoUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=300&q=80',
   bannerUrl: 'https://images.unsplash.com/photo-1593642632823-8f785ba67e45?auto=format&fit=crop&w=1200&q=80',
-  phone: '03319060667',
-  whatsapp: '+923319060667',
-  email: 'zulqarnain.ztoz@gmail.com',
+  phone: '03015973935',
+  whatsapp: '+923015973935',
+  email: 'zentor.admin@gmail.com',
   city: 'Lahore',
   address: 'Main Boulevard, Gulberg III, Lahore, Pakistan',
   country: 'Pakistan',
-  departments: ['Electronics', 'Laptops', 'Smartphones', 'Gadgets', 'Home & Living', 'Fashion & Clothing'],
+  departments: ['Fashion & Apparel', 'Electronics & Gadgets', 'Home & Living', 'Beauty & Fragrances', 'Sports & Outdoors', 'Groceries & Essentials'],
   returnPolicy: '7 Days Checking & Replacement Warranty for any hardware defects. Products must be in original condition.',
   shippingPolicy: 'Dispatched within 24 hours. Express courier delivery across Pakistan with real-time tracking.',
   status: 'approved',
@@ -6272,7 +6833,7 @@ app.post(['/api/sellers/apply', '/api/seller/apply'], async (req, res) => {
 
     // Notify Admin
     logAndSendEmail(
-      storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com',
+      storeSettings.adminEmail || 'zentor.admin@gmail.com',
       `🔔 New Seller Application: "${storeName}" (${newApp.city})`,
       `New seller application submitted on Zentor Marketplace:\nStore: ${storeName}\nApplicant: ${newApp.fullName} (${email}, ${phone})\nCity: ${newApp.city}\nReview now on Admin Dashboard: ${redirectUrl}/admin`,
       undefined,
@@ -6722,7 +7283,7 @@ app.post('/api/admin/stores/:id/action', requireAdminAuth, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Cannot restrict or deactivate the primary Official Marketplace Store.' });
     }
 
-    const adminEmail = (req as any).adminUser?.email || 'zulqarnain.ztoz@gmail.com';
+    const adminEmail = (req as any).adminUser?.email || storeSettings.adminEmail || 'zentor.admin@gmail.com';
     const adminName = (req as any).adminUser?.name || 'Super Administrator';
     const prevStatus = found.status;
     const nowIso = new Date().toISOString();
@@ -6847,7 +7408,7 @@ app.post('/api/admin/stores/:id/action', requireAdminAuth, async (req, res) => {
         ? `✅ Your Store "${found.storeName}" Has Been Restored on Zentor Marketplace`
         : `⚠️ Notice Regarding Your Store "${found.storeName}" on Zentor Marketplace`;
       
-      const body = `Assalam-o-Alaikum,\n\nThis is an administrative notification regarding your store "${found.storeName}".\n\nStatus Update: ${actionLabel}\nReason: ${reason}\nEffective: ${nowIso}\nPerformed by: Marketplace Administration\n\nIf you have questions, please contact marketplace support at ${storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'}.`;
+      const body = `Assalam-o-Alaikum,\n\nThis is an administrative notification regarding your store "${found.storeName}".\n\nStatus Update: ${actionLabel}\nReason: ${reason}\nEffective: ${nowIso}\nPerformed by: Marketplace Administration\n\nIf you have questions, please contact marketplace support at ${storeSettings.adminEmail || 'zentor.admin@gmail.com'}.`;
 
       logAndSendEmail(
         ownerEmail,
@@ -6897,7 +7458,7 @@ app.delete('/api/admin/stores/:id', requireAdminAuth, async (req, res) => {
       });
     }
 
-    const adminEmail = (req as any).adminUser?.email || 'zulqarnain.ztoz@gmail.com';
+    const adminEmail = (req as any).adminUser?.email || storeSettings.adminEmail || 'zentor.admin@gmail.com';
     const adminName = (req as any).adminUser?.name || 'Super Administrator';
 
     // Remove from in-memory array
@@ -7350,34 +7911,54 @@ app.post('/api/seller/products', requireSellerAuth, async (req, res) => {
     const targetStoreName = sellerUser.isAdmin ? 'Zentor Official Store' : sellerUser.storeName;
 
     const newProduct: any = {
+      ...data,
       id: productId,
       name: data.name,
       brand: data.brand || 'Generic',
       model: data.model || '',
       category: data.category,
       subCategory: data.subCategory || 'General',
-      generation: data.generation || '',
-      processor: data.processor || '',
-      ram: data.ram || '',
-      storage: data.storage || '',
-      displaySize: data.displaySize || '',
       condition: data.condition || 'Brand New',
-      warranty: data.warranty || '7 Days Checking Warranty',
+      warranty: data.warranty || data.warrantyPeriod || '7 Days Checking Warranty',
+      warrantyType: data.warrantyType || 'Seller Warranty',
+      warrantyPeriod: data.warrantyPeriod || '7 Days',
+      returnPolicy: data.returnPolicy || '7 Days',
+      returnConditions: data.returnConditions || '',
       sku: data.sku || ('SKU-' + Date.now().toString().slice(-6)),
+      barcode: data.barcode || '',
       stock: Number(data.stock) >= 0 ? Number(data.stock) : 1,
+      lowStockThreshold: Number(data.lowStockThreshold) || 5,
+      availability: data.availability || (Number(data.stock) > 0 ? 'In Stock' : 'Out of Stock'),
       price: Number(data.price) || 0,
       marketPrice: Number(data.marketPrice) || Number(data.price) || 0,
+      discountType: data.discountType || 'percentage',
+      discountValue: Number(data.discountValue) || 0,
+      shortDescription: data.shortDescription || '',
+      description: data.description || '',
+      attributes: data.attributes || {},
+      customAttributes: Array.isArray(data.customAttributes) ? data.customAttributes : [],
+      variations: Array.isArray(data.variations) ? data.variations : [],
+      media: data.media || {},
+      shippingWeight: data.shippingWeight || '',
+      packageDimensions: data.packageDimensions || { length: 0, width: 0, height: 0, unit: 'cm' },
+      shippingMethod: data.shippingMethod || 'Courier',
+      deliveryAvailability: data.deliveryAvailability || 'Nationwide',
+      freeShipping: !!data.freeShipping,
+      searchKeywords: Array.isArray(data.searchKeywords) ? data.searchKeywords : [],
+      tags: Array.isArray(data.tags) ? data.tags : [],
+      seoTitle: data.seoTitle || data.name,
+      seoDescription: data.seoDescription || data.shortDescription || '',
+      slug: data.slug || data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
+      visibility: data.visibility || 'Published',
+      allowReviews: data.allowReviews !== false,
+      allowQuestions: data.allowQuestions !== false,
       isFeatured: !!data.isFeatured,
       isWholesaleAvailable: !!data.isWholesaleAvailable,
       wholesaleMinQty: Number(data.wholesaleMinQty) || 5,
       wholesalePrice: Number(data.wholesalePrice) || Number(data.price) || 0,
-      description: data.description || '',
       includes: Array.isArray(data.includes) ? data.includes : ['Original Packaging'],
-      ports: data.ports || '',
-      weight: data.weight || '',
-      color: data.color || 'Standard',
       images: Array.isArray(data.images) && data.images.length > 0 ? data.images : [
-        'https://images.unsplash.com/photo-1593642632823-8f785ba67e45?auto=format&fit=crop&w=600&q=80'
+        'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80'
       ],
       rating: 5.0,
       reviewCount: 0,
@@ -7407,6 +7988,159 @@ app.post('/api/seller/products', requireSellerAuth, async (req, res) => {
     });
 
     res.json({ success: true, product: newProduct, message: 'Product listed successfully!' });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 14b. Seller: Bulk Import Products via CSV / Excel
+app.post('/api/seller/products/bulk', requireSellerAuth, async (req, res) => {
+  try {
+    const sellerUser = (req as any).sellerUser;
+    const items = req.body?.products;
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ success: false, message: 'Please provide an array of products to import.' });
+    }
+
+    if (items.length > 500) {
+      return res.status(400).json({ success: false, message: 'Bulk upload is limited to a maximum of 500 items per batch.' });
+    }
+
+    const targetStoreId = sellerUser.isAdmin ? ADMIN_STORE_ID : sellerUser.storeId;
+    const targetSellerId = sellerUser.isAdmin ? ADMIN_SELLER_ID : sellerUser.sellerId;
+    const targetStoreName = sellerUser.isAdmin ? 'Zentor Official Store' : sellerUser.storeName;
+
+    const importedProducts: any[] = [];
+    const errors: { row: number; name?: string; reason: string }[] = [];
+
+    const now = new Date().toISOString();
+
+    for (let i = 0; i < items.length; i++) {
+      const data = items[i];
+      if (!data || typeof data !== 'object') {
+        errors.push({ row: i + 1, reason: 'Invalid row data' });
+        continue;
+      }
+
+      const name = String(data.name || '').trim();
+      const category = String(data.category || 'Laptops').trim();
+      const price = Number(data.price);
+
+      if (!name) {
+        errors.push({ row: i + 1, name: name || '(unnamed)', reason: 'Product name is required' });
+        continue;
+      }
+      if (isNaN(price) || price < 0) {
+        errors.push({ row: i + 1, name, reason: 'Valid price is required' });
+        continue;
+      }
+
+      const productId = data.id || ('prd-' + Date.now() + '-' + Math.floor(Math.random() * 10000) + '-' + i);
+      const stock = Number(data.stock) >= 0 ? Number(data.stock) : 1;
+      const marketPrice = Number(data.marketPrice) > 0 ? Number(data.marketPrice) : price;
+
+      let images: string[] = [];
+      if (Array.isArray(data.images) && data.images.length > 0) {
+        images = data.images.filter((img: any) => typeof img === 'string' && img.trim());
+      } else if (typeof data.images === 'string' && data.images.trim()) {
+        images = data.images.split(/[,|]/).map((u: string) => u.trim()).filter(Boolean);
+      }
+      if (images.length === 0) {
+        images = ['https://images.unsplash.com/photo-1593642632823-8f785ba67e45?auto=format&fit=crop&w=600&q=80'];
+      }
+
+      let includes: string[] = ['Standard Packaging'];
+      if (Array.isArray(data.includes)) {
+        includes = data.includes.filter(Boolean);
+      } else if (typeof data.includes === 'string' && data.includes.trim()) {
+        includes = data.includes.split(/[,|]/).map((u: string) => u.trim()).filter(Boolean);
+      }
+
+      const newProduct: any = {
+        id: productId,
+        name,
+        brand: String(data.brand || 'Generic').trim(),
+        model: String(data.model || '').trim(),
+        category,
+        subCategory: String(data.subCategory || 'General').trim(),
+        generation: String(data.generation || '').trim(),
+        processor: String(data.processor || '').trim(),
+        ram: String(data.ram || '').trim(),
+        storage: String(data.storage || '').trim(),
+        displaySize: String(data.displaySize || '').trim(),
+        condition: String(data.condition || 'Brand New').trim(),
+        warranty: String(data.warranty || '7 Days Checking Warranty').trim(),
+        sku: String(data.sku || ('SKU-' + Date.now().toString().slice(-6) + '-' + i)).trim(),
+        stock,
+        price,
+        marketPrice,
+        isFeatured: !!data.isFeatured,
+        isWholesaleAvailable: !!data.isWholesaleAvailable,
+        wholesaleMinQty: Number(data.wholesaleMinQty) || 5,
+        wholesalePrice: Number(data.wholesalePrice) || price,
+        description: String(data.description || '').trim(),
+        includes,
+        ports: String(data.ports || '').trim(),
+        weight: String(data.weight || '').trim(),
+        color: String(data.color || 'Standard').trim(),
+        images,
+        rating: 5.0,
+        reviewCount: 0,
+        badge: data.badge || 'New',
+        flashSale: !!data.flashSale,
+        isOfficialStore: sellerUser.isAdmin,
+        sellerId: targetSellerId,
+        storeId: targetStoreId,
+        storeName: targetStoreName,
+        createdAt: now,
+        updatedAt: now
+      };
+
+      importedProducts.push(newProduct);
+    }
+
+    if (importedProducts.length === 0) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'No valid products found in the import batch.',
+        errors 
+      });
+    }
+
+    // Prepend to catalog
+    products.unshift(...importedProducts);
+
+    // Save to Firestore in batches
+    if (firestoreDb) {
+      const batchSize = 100;
+      for (let b = 0; b < importedProducts.length; b += batchSize) {
+        const chunk = importedProducts.slice(b, b + batchSize);
+        const batch = firestoreDb.batch();
+        for (const p of chunk) {
+          const docRef = firestoreDb.collection('products').doc(p.id);
+          batch.set(docRef, p, { merge: true });
+        }
+        await batch.commit().catch((err: any) => handleFirestoreError('FirestoreBulkProducts', err));
+      }
+    }
+
+    recordAuditLog({
+      eventType: 'PRODUCT_UPDATE',
+      actor: sellerUser.email,
+      email: sellerUser.email,
+      ip: String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown'),
+      status: 'SUCCESS',
+      details: `Seller bulk imported ${importedProducts.length} products to store "${targetStoreName}"`
+    });
+
+    res.json({
+      success: true,
+      count: importedProducts.length,
+      importedProducts,
+      errors,
+      message: `Successfully imported ${importedProducts.length} products to your store!`
+    });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -7495,6 +8229,492 @@ app.delete('/api/seller/products/:id', requireSellerAuth, async (req, res) => {
     res.status(500).json({ success: false, error: err.message });
   }
 });
+
+// Helper: Heuristic Laptop Specs Generator (Fallback when offline or AI key unavailable)
+function generateHeuristicLaptopSpecs(modelQuery: string, brandHint?: string): any {
+  const q = modelQuery.toLowerCase();
+  let brand = brandHint || 'Lenovo';
+  if (q.includes('thinkpad')) brand = 'Lenovo';
+  else if (q.includes('latitude') || q.includes('xps') || q.includes('inspiron') || q.includes('precision') || q.includes('alienware') || q.includes('dell')) brand = 'Dell';
+  else if (q.includes('elitebook') || q.includes('probook') || q.includes('victus') || q.includes('omen') || q.includes('envy') || q.includes('spectre') || q.includes('hp')) brand = 'HP';
+  else if (q.includes('macbook') || q.includes('apple') || q.includes('m1') || q.includes('m2') || q.includes('m3')) brand = 'Apple';
+  else if (q.includes('zenbook') || q.includes('rog') || q.includes('tuf') || q.includes('asus')) brand = 'Asus';
+
+  let processor = 'Intel Core i5-1135G7 (4 Cores, 8 Threads, up to 4.2 GHz)';
+  let generation = '11th Gen';
+  let ram = '16GB';
+  let ramType = 'DDR4-3200';
+  let storage = '512GB NVMe M.2 SSD';
+  let storageType = 'NVMe PCIe 3.0 SSD';
+  let displaySize = '14.0 inch';
+  let resolution = 'FHD 1920x1080 IPS Anti-Glare (300 nits)';
+  let graphics = 'Intel Iris Xe Graphics';
+  let ports = '2x USB-A 3.2, 2x USB-C / Thunderbolt 4, 1x HDMI 2.0, 1x Audio Jack, MicroSD reader';
+  let weight = '1.45 kg';
+  let batteryBackup = '6 to 8 Hours';
+  let marketPrice = 95000;
+  let price = 85000;
+  let wholesalePrice = 77000;
+
+  if (q.includes('t14') || q.includes('t480') || q.includes('t490')) {
+    processor = q.includes('t480') ? 'Intel Core i5-8350U (Quad Core)' : (q.includes('gen 2') ? 'Intel Core i5-1145G7 vPro' : 'Intel Core i5-10210U');
+    generation = q.includes('t480') ? '8th Gen' : (q.includes('gen 2') ? '11th Gen' : '10th Gen');
+    marketPrice = q.includes('t480') ? 55000 : 92000;
+    price = q.includes('t480') ? 48000 : 82000;
+    wholesalePrice = q.includes('t480') ? 42000 : 74000;
+  } else if (q.includes('xps 13') || q.includes('xps 15')) {
+    processor = 'Intel Core i7-1185G7 (Quad Core, 4.8 GHz Turbo)';
+    generation = '11th Gen';
+    ram = '16GB LPDDR4x';
+    storage = '512GB NVMe SSD';
+    displaySize = q.includes('15') ? '15.6 inch' : '13.4 inch';
+    resolution = 'FHD+ 1920x1200 InfinityEdge 500 nits';
+    marketPrice = 145000;
+    price = 132000;
+    wholesalePrice = 120000;
+  } else if (q.includes('macbook') || brand === 'Apple') {
+    processor = q.includes('m2') ? 'Apple M2 Chip (8-Core CPU, 10-Core GPU)' : 'Apple M1 Chip (8-Core CPU, 7-Core GPU)';
+    generation = q.includes('m2') ? 'Apple M2' : 'Apple M1';
+    ram = '8GB Unified Memory';
+    ramType = 'Unified LPDDR5';
+    storage = '256GB PCIe SSD';
+    storageType = 'Apple Fast PCIe SSD';
+    displaySize = '13.3 inch';
+    resolution = 'Retina Display 2560x1600 with True Tone';
+    graphics = 'Apple Integrated GPU';
+    ports = '2x Thunderbolt / USB 4 ports, 3.5mm Headphone Jack';
+    weight = '1.29 kg';
+    batteryBackup = 'Up to 15-18 Hours';
+    marketPrice = 185000;
+    price = 168000;
+    wholesalePrice = 155000;
+  } else if (q.includes('victus') || q.includes('legion') || q.includes('gaming') || q.includes('rog')) {
+    processor = 'Intel Core i5-12450H (8 Cores, 12 Threads, 4.4 GHz)';
+    generation = '12th Gen High-Performance';
+    ram = '16GB';
+    ramType = 'DDR4 3200MHz Gaming';
+    storage = '512GB NVMe Gen4 SSD';
+    displaySize = '15.6 inch';
+    resolution = 'FHD 1920x1080 144Hz Gaming Display';
+    graphics = 'NVIDIA GeForce RTX 3050 (4GB GDDR6 Dedicated)';
+    ports = '3x USB 3.2, 1x USB-C DisplayPort, 1x HDMI 2.1, 1x RJ-45 Ethernet, Headphone Jack';
+    weight = '2.29 kg';
+    batteryBackup = '3 to 5 Hours';
+    marketPrice = 195000;
+    price = 179000;
+    wholesalePrice = 164000;
+  }
+
+  return {
+    name: modelQuery,
+    brand,
+    model: modelQuery,
+    category: 'Electronics',
+    subCategory: 'Laptops',
+    generation,
+    processor,
+    ram,
+    ramType,
+    storage,
+    storageType,
+    displaySize,
+    resolution,
+    graphics,
+    ports,
+    weight,
+    batteryBackup,
+    condition: 'Fresh Imported',
+    warranty: '7 Days Checking + 1 Month Service Warranty',
+    marketPrice,
+    price,
+    wholesalePrice,
+    wholesaleMinQty: 3,
+    description: `The ${modelQuery} is a high-performance, precision-engineered machine designed for high productivity, corporate enterprise workflows, and reliable everyday multitasking. Featuring a durable chassis, vibrant ${resolution} display, and fast ${storage}, this unit comes fully tested, certified with checking warranty, and ready for instant deployment.`,
+    includes: ['Original Fast AC Adapter / Type-C Charger', 'Power Cable', 'Official Inspection & Checking Warranty Receipt']
+  };
+}
+
+// 16a. Seller: Quick Restock Quantity
+app.post('/api/seller/products/:id/restock', requireSellerAuth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { addStock } = req.body || {};
+    const qtyToAdd = parseInt(addStock, 10);
+    if (!qtyToAdd || isNaN(qtyToAdd) || qtyToAdd <= 0) {
+      return res.status(400).json({ success: false, message: 'Valid positive stock quantity is required.' });
+    }
+
+    const sellerUser = (req as any).sellerUser;
+    const productIndex = products.findIndex(p => p.id === id);
+    if (productIndex === -1) {
+      return res.status(404).json({ success: false, message: 'Product not found.' });
+    }
+
+    const currentProduct = products[productIndex];
+    if (!sellerUser.isAdmin) {
+      const isOwner = (currentProduct.sellerId && currentProduct.sellerId === sellerUser.sellerId) ||
+                      (currentProduct.storeId && currentProduct.storeId === sellerUser.storeId);
+      if (!isOwner) {
+        return res.status(403).json({ success: false, message: 'Unauthorized to restock another store product.' });
+      }
+    }
+
+    currentProduct.stock = (Number(currentProduct.stock) || 0) + qtyToAdd;
+    currentProduct.updatedAt = new Date().toISOString();
+
+    if (firestoreDb) {
+      await firestoreDb.collection('products').doc(id).update({
+        stock: currentProduct.stock,
+        updatedAt: currentProduct.updatedAt
+      }).catch((err: any) => handleFirestoreError('RestockFirestore', err));
+    }
+
+    res.json({
+      success: true,
+      newStock: currentProduct.stock,
+      message: `Stock successfully increased by ${qtyToAdd}. Current total stock: ${currentProduct.stock}.`
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 16b. Seller: AI Auto-Fill Product Specifications
+app.post('/api/seller/ai/autofill-product', requireSellerAuth, async (req, res) => {
+  try {
+    const { modelName, brandHint } = req.body || {};
+    if (!modelName || typeof modelName !== 'string' || !modelName.trim()) {
+      return res.status(400).json({ success: false, message: 'Please provide a laptop model name or query.' });
+    }
+
+    const query = modelName.trim();
+    let specs: any = null;
+
+    const genAI = getGenAI();
+    if (genAI) {
+      try {
+        const prompt = `You are a laptop and electronics catalog specialist for the Pakistani tech market (Hafeez Centre Lahore, Techno City Karachi).
+Given the device model "${query}", generate a strictly valid raw JSON response with full specs (no markdown, no backticks, no preamble):
+{
+  "name": "${query}",
+  "brand": "Manufacturer (e.g. Dell, Lenovo, HP, Apple, Asus)",
+  "model": "Model identifier (e.g. ThinkPad T14 Gen 2)",
+  "category": "Electronics",
+  "subCategory": "Laptops",
+  "generation": "e.g. 11th Gen, 12th Gen, M1",
+  "processor": "Full CPU specification (e.g. Intel Core i5-1135G7 or AMD Ryzen 5 5600U)",
+  "ram": "e.g. 16GB",
+  "ramType": "DDR4 / DDR5",
+  "storage": "e.g. 512GB NVMe SSD",
+  "storageType": "NVMe PCIe 3.0 M.2 SSD",
+  "displaySize": "e.g. 14.0 inch",
+  "resolution": "e.g. FHD 1920x1080 IPS Anti-Glare",
+  "graphics": "e.g. Intel Iris Xe Graphics or NVIDIA RTX 3050",
+  "ports": "e.g. 2x USB 3.2, 2x Type-C / Thunderbolt 4, 1x HDMI 2.0, Headphone Jack",
+  "weight": "e.g. 1.48 kg",
+  "batteryBackup": "e.g. 5 to 7 Hours",
+  "condition": "Fresh Imported",
+  "warranty": "7 Days Checking + 1 Month Service Warranty",
+  "marketPrice": 95000,
+  "price": 85000,
+  "wholesalePrice": 78000,
+  "wholesaleMinQty": 3,
+  "description": "Engaging 2-paragraph technical overview highlighting durability, display clarity, processing speed, and practical everyday use.",
+  "includes": ["Original AC Adapter", "Power Cable", "Checking Warranty Receipt"]
+}`;
+
+        const response = await genAI.models.generateContent({
+          model: 'gemini-3.8-flash',
+          contents: prompt,
+          config: {
+            responseMimeType: 'application/json'
+          }
+        });
+
+        const text = response.text?.trim();
+        if (text) {
+          const cleaned = text.replace(/^```json/i, '').replace(/^```/i, '').replace(/```$/, '').trim();
+          specs = JSON.parse(cleaned);
+        }
+      } catch (geminiErr: any) {
+        console.warn('[Gemini AI Specs] Auto-fill fallback invoked:', geminiErr.message);
+      }
+    }
+
+    if (!specs) {
+      specs = generateHeuristicLaptopSpecs(query, brandHint);
+    }
+
+    res.json({ success: true, specs, source: genAI ? 'gemini' : 'heuristic' });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// =========================================================================
+// RFQ (REQUEST FOR QUOTATION) & WHOLESALE BARGAINING SYSTEM
+// =========================================================================
+
+// Buyer: Submit an RFQ
+app.post('/api/rfq/request', async (req, res) => {
+  try {
+    const {
+      productId,
+      productName,
+      productImage,
+      storeId,
+      storeName,
+      sellerId,
+      buyerName,
+      buyerEmail,
+      buyerPhone,
+      buyerCompany,
+      quantity,
+      targetPricePerUnit,
+      totalOfferedAmount,
+      expectedDate,
+      notes
+    } = req.body || {};
+
+    if (!productId || !buyerName || !buyerEmail || !buyerPhone || !quantity || !targetPricePerUnit) {
+      return res.status(400).json({ success: false, message: 'Please provide all required RFQ details.' });
+    }
+
+    const rfqId = `rfq_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+    const now = new Date().toISOString();
+
+    const newRfq: any = {
+      id: rfqId,
+      productId,
+      productName: productName || 'Product Quote',
+      productImage: productImage || '',
+      storeId: storeId || 'STORE-ZENTOR',
+      storeName: storeName || 'Zentor Verified Hub',
+      sellerId: sellerId || ADMIN_SELLER_ID,
+      buyerName: String(buyerName).trim(),
+      buyerEmail: String(buyerEmail).trim().toLowerCase(),
+      buyerPhone: String(buyerPhone).trim(),
+      buyerCompany: buyerCompany ? String(buyerCompany).trim() : '',
+      quantity: Number(quantity),
+      targetPricePerUnit: Number(targetPricePerUnit),
+      totalOfferedAmount: Number(totalOfferedAmount) || (Number(quantity) * Number(targetPricePerUnit)),
+      expectedDate: expectedDate || '',
+      notes: notes ? String(notes).trim() : '',
+      status: 'pending',
+      counterPricePerUnit: null,
+      counterNotes: '',
+      createdAt: now,
+      updatedAt: now
+    };
+
+    rfqs.unshift(newRfq);
+
+    if (firestoreDb) {
+      await firestoreDb.collection('rfqs').doc(rfqId).set(newRfq).catch((err: any) => handleFirestoreError('FirestoreRfq', err));
+    }
+
+    res.json({ success: true, rfq: newRfq, message: 'RFQ submitted successfully!' });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Buyer: Get My Submitted RFQs
+app.get('/api/rfq/my', (req, res) => {
+  const email = String(req.query.email || '').trim().toLowerCase();
+  const phone = String(req.query.phone || '').trim();
+
+  if (!email && !phone) {
+    return res.json({ success: true, rfqs: [] });
+  }
+
+  const myRfqs = rfqs.filter(r => 
+    (email && r.buyerEmail === email) || 
+    (phone && r.buyerPhone.includes(phone.slice(-7)))
+  );
+
+  res.json({ success: true, rfqs: myRfqs });
+});
+
+// Seller: Get RFQs for Seller's Products/Store
+app.get('/api/seller/rfqs', requireSellerAuth, (req, res) => {
+  const sellerUser = (req as any).sellerUser;
+
+  const relevantRfqs = sellerUser.isAdmin
+    ? rfqs
+    : rfqs.filter(r => (r.storeId && r.storeId === sellerUser.storeId) || (r.sellerId && r.sellerId === sellerUser.sellerId));
+
+  res.json({ success: true, rfqs: relevantRfqs });
+});
+
+// Seller: Respond to RFQ (Accept, Counter, Reject)
+app.put('/api/seller/rfqs/:id/respond', requireSellerAuth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, counterPricePerUnit, counterNotes } = req.body || {};
+    const sellerUser = (req as any).sellerUser;
+
+    const rfqIndex = rfqs.findIndex(r => r.id === id);
+    if (rfqIndex === -1) {
+      return res.status(404).json({ success: false, message: 'RFQ not found.' });
+    }
+
+    const currentRfq = rfqs[rfqIndex];
+    if (!sellerUser.isAdmin) {
+      const isAuthorized = (currentRfq.storeId && currentRfq.storeId === sellerUser.storeId) ||
+                           (currentRfq.sellerId && currentRfq.sellerId === sellerUser.sellerId);
+      if (!isAuthorized) {
+        return res.status(403).json({ success: false, message: 'Unauthorized to respond to this quotation.' });
+      }
+    }
+
+    currentRfq.status = status || currentRfq.status;
+    if (counterPricePerUnit) {
+      currentRfq.counterPricePerUnit = Number(counterPricePerUnit);
+    }
+    if (counterNotes !== undefined) {
+      currentRfq.counterNotes = String(counterNotes).trim();
+    }
+    currentRfq.updatedAt = new Date().toISOString();
+
+    if (firestoreDb) {
+      await firestoreDb.collection('rfqs').doc(id).set(currentRfq, { merge: true }).catch((err: any) => handleFirestoreError('FirestoreRfqUpdate', err));
+    }
+
+    res.json({ success: true, rfq: currentRfq, message: `Quotation status updated to ${currentRfq.status}.` });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// =========================================================================
+// CUSTOMER WARRANTY CLAIM (RMA) PORTAL
+// =========================================================================
+
+// Buyer: Submit a Warranty Claim
+app.post('/api/warranty/claims', async (req, res) => {
+  try {
+    const {
+      orderId,
+      productId,
+      productName,
+      serialNumber,
+      customerName,
+      customerEmail,
+      customerPhone,
+      issueCategory,
+      description,
+      evidencePhotos,
+      sellerId,
+      storeId,
+      storeName
+    } = req.body || {};
+
+    if (!productName || !serialNumber || !customerName || !customerPhone || !description) {
+      return res.status(400).json({ success: false, message: 'Please provide all necessary warranty claim details including device serial number and fault description.' });
+    }
+
+    const claimId = `rma_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+    const now = new Date().toISOString();
+
+    const newClaim: any = {
+      id: claimId,
+      orderId: orderId || '',
+      productId: productId || '',
+      productName: String(productName).trim(),
+      serialNumber: String(serialNumber).trim().toUpperCase(),
+      customerName: String(customerName).trim(),
+      customerEmail: String(customerEmail || '').trim().toLowerCase(),
+      customerPhone: String(customerPhone).trim(),
+      issueCategory: issueCategory || 'Screen / Display',
+      description: String(description).trim(),
+      evidencePhotos: Array.isArray(evidencePhotos) ? evidencePhotos : [],
+      status: 'submitted',
+      resolutionNotes: '',
+      sellerId: sellerId || ADMIN_SELLER_ID,
+      storeId: storeId || 'STORE-ZENTOR',
+      storeName: storeName || 'Zentor Verified Hub',
+      createdAt: now,
+      updatedAt: now
+    };
+
+    warrantyClaims.unshift(newClaim);
+
+    if (firestoreDb) {
+      await firestoreDb.collection('warrantyClaims').doc(claimId).set(newClaim).catch((err: any) => handleFirestoreError('FirestoreWarranty', err));
+    }
+
+    res.json({ success: true, claim: newClaim, message: 'Warranty claim submitted successfully. Claim Reference: #' + claimId.slice(-6).toUpperCase() });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Buyer: View My Warranty Claims
+app.get('/api/warranty/my-claims', (req, res) => {
+  const email = String(req.query.email || '').trim().toLowerCase();
+  const phone = String(req.query.phone || '').trim();
+
+  if (!email && !phone) {
+    return res.json({ success: true, claims: [] });
+  }
+
+  const myClaims = warrantyClaims.filter(c =>
+    (email && c.customerEmail === email) ||
+    (phone && c.customerPhone.includes(phone.slice(-7)))
+  );
+
+  res.json({ success: true, claims: myClaims });
+});
+
+// Seller: View Warranty Claims for Seller
+app.get('/api/seller/warranty/claims', requireSellerAuth, (req, res) => {
+  const sellerUser = (req as any).sellerUser;
+
+  const relevantClaims = sellerUser.isAdmin
+    ? warrantyClaims
+    : warrantyClaims.filter(c => (c.storeId && c.storeId === sellerUser.storeId) || (c.sellerId && c.sellerId === sellerUser.sellerId));
+
+  res.json({ success: true, claims: relevantClaims });
+});
+
+// Seller: Update Warranty Claim Status & Resolution
+app.put('/api/seller/warranty/claims/:id', requireSellerAuth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, resolutionNotes } = req.body || {};
+    const sellerUser = (req as any).sellerUser;
+
+    const claimIndex = warrantyClaims.findIndex(c => c.id === id);
+    if (claimIndex === -1) {
+      return res.status(404).json({ success: false, message: 'Warranty claim not found.' });
+    }
+
+    const currentClaim = warrantyClaims[claimIndex];
+    if (!sellerUser.isAdmin) {
+      const isAuthorized = (currentClaim.storeId && currentClaim.storeId === sellerUser.storeId) ||
+                           (currentClaim.sellerId && currentClaim.sellerId === sellerUser.sellerId);
+      if (!isAuthorized) {
+        return res.status(403).json({ success: false, message: 'Unauthorized to update this warranty claim.' });
+      }
+    }
+
+    currentClaim.status = status || currentClaim.status;
+    if (resolutionNotes !== undefined) {
+      currentClaim.resolutionNotes = String(resolutionNotes).trim();
+    }
+    currentClaim.updatedAt = new Date().toISOString();
+
+    if (firestoreDb) {
+      await firestoreDb.collection('warrantyClaims').doc(id).set(currentClaim, { merge: true }).catch((err: any) => handleFirestoreError('FirestoreWarrantyUpdate', err));
+    }
+
+    res.json({ success: true, claim: currentClaim, message: 'Warranty claim status updated.' });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 
 // 17. Seller: Get Orders for My Store Items Only
 app.get('/api/seller/orders', requireSellerAuth, (req, res) => {
@@ -7682,7 +8902,7 @@ app.post(['/api/seller/payouts', '/api/seller/payouts/request'], requireSellerAu
 
     // Alert admin
     logAndSendEmail(
-      storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com',
+      storeSettings.adminEmail || 'zentor.admin@gmail.com',
       `💰 Payout Withdrawal Request: PKR ${reqAmount.toLocaleString()} by ${sellerUser.storeName}`,
       `Vendor payout request received:\nStore: ${sellerUser.storeName}\nAmount: PKR ${reqAmount.toLocaleString()}\nMethod: ${payoutMethod}\nAccount: ${newPayout.accountDetails}\nReview on Admin Dashboard.`,
       undefined,
@@ -7885,31 +9105,35 @@ app.get('/api/analytics/summary', (req, res) => {
 
 // Admin Email test & Daily Reports
 app.get('/api/admin/smtp-status', requireAdminAuth, (req, res) => {
-  const host = process.env.SMTP_HOST || storeSettings.smtpHost;
-  const user = process.env.SMTP_USER || storeSettings.smtpUser;
-  const hasPass = Boolean(process.env.SMTP_PASS || storeSettings.smtpPass);
-  const port = parseInt(String(process.env.SMTP_PORT || storeSettings.smtpPort || '587'), 10);
-  const adminEmail = storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com';
+  const user = getActiveSmtpUser();
+  const from = getActiveSmtpFrom();
+  const host = storeSettings.smtpHost || process.env.SMTP_HOST || 'smtp.gmail.com';
+  const hasPass = Boolean(storeSettings.smtpPass || process.env.SMTP_PASS);
+  const port = Number(storeSettings.smtpPort || process.env.SMTP_PORT || 465);
+  const adminEmail = storeSettings.adminEmail || 'zentor.admin@gmail.com';
 
   const isConfigured = Boolean(user && hasPass);
 
   res.json({
     success: true,
     isConfigured,
-    smtpHost: host || (user?.includes('@gmail.com') ? 'smtp.gmail.com' : 'Not configured'),
-    smtpUser: user || 'Not set',
+    smtpHost: host,
+    smtpUser: user,
+    smtpFrom: from,
     smtpPort: port,
     adminEmail,
-    mode: isConfigured ? 'Live SMTP Transport' : 'Firestore Email Outbox (Logger Fallback)'
+    mode: isConfigured ? `Live SMTP Transport (Port ${port} ${port === 465 ? 'SSL' : 'TLS'})` : 'Firestore Email Outbox (Logger Fallback)'
   });
 });
 
 app.post('/api/admin/verify-smtp', requireAdminAuth, async (req, res) => {
-  const transporter = getEmailTransporter();
+  const currentPort = Number(storeSettings.smtpPort || process.env.SMTP_PORT || 465);
+  const activeUser = getActiveSmtpUser();
+  let transporter = getEmailTransporter();
   if (!transporter) {
     return res.status(400).json({
       success: false,
-      message: 'SMTP credentials are not configured yet. Please enter SMTP User and App Password in Store Settings or environment variables.'
+      message: `SMTP credentials are not configured for "${activeUser}". Please enter your 16-character Google App Password in Store Settings.`
     });
   }
 
@@ -7921,24 +9145,52 @@ app.post('/api/admin/verify-smtp', requireAdminAuth, async (req, res) => {
       email: (req as any).adminUser?.email,
       ip: String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown'),
       status: 'SUCCESS',
-      details: 'Admin verified SMTP live connection successfully'
+      details: `Admin verified SMTP live connection successfully on port ${currentPort} for ${activeUser}`
     });
 
     res.json({
       success: true,
-      message: `SMTP Connection Verified Successfully! Server is ready to dispatch live emails from ${storeSettings.smtpUser || process.env.SMTP_USER}.`
+      message: `SMTP Connection Verified Successfully on Port ${currentPort} (${currentPort === 465 ? 'SSL' : 'STARTTLS'})! Server is ready to dispatch live emails from ${activeUser}.`
     });
   } catch (err: any) {
+    // Try automatic port fallback (e.g. try port 587 if 465 failed, or 465 if 587 failed)
+    const altPort = currentPort === 465 ? 587 : 465;
+    try {
+      const altTransporter = getEmailTransporter(altPort);
+      if (altTransporter) {
+        await altTransporter.verify();
+        storeSettings.smtpPort = altPort;
+        storeSettings.smtpSecure = (altPort === 465);
+        if (firestoreDb) {
+          await firestoreDb.collection('settings').doc('storeSettings').set({
+            smtpPort: altPort,
+            smtpSecure: altPort === 465
+          }, { merge: true }).catch(() => null);
+        }
+        return res.json({
+          success: true,
+          message: `SMTP Connection Verified Successfully on Port ${altPort} (${altPort === 465 ? 'SSL' : 'STARTTLS'}, auto-adjusted from ${currentPort})! Live emails ready from ${activeUser}.`
+        });
+      }
+    } catch {
+      // Both attempts failed
+    }
+
+    const isBadCredentials = err.message?.includes('535') || err.message?.includes('BadCredentials') || err.message?.includes('Username and Password not accepted');
+    const guidance = isBadCredentials
+      ? `Google rejected the credentials for "${activeUser}". If you recently changed to "${activeUser}", please generate a 16-character Google App Password specifically inside your "${activeUser}" Google Account (Google Account -> Security -> 2-Step Verification -> App Passwords) and enter it in the SMTP App Password field.`
+      : err.message;
+
     res.status(500).json({
       success: false,
-      message: `SMTP Verification Failed: ${err.message}. Please verify host, username, and ensure you use a Google App Password (not your normal Gmail password).`
+      message: `SMTP Verification Failed: ${guidance}`
     });
   }
 });
 
 app.post('/api/admin/test-email', requireAdminAuth, async (req, res) => {
   const { targetEmail, subject, message } = req.body || {};
-  const recipient = targetEmail || storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com';
+  const recipient = targetEmail || storeSettings.adminEmail || 'zentor.admin@gmail.com';
   const emailSub = subject || `🔔 Zentor Marketplace Admin Test Notification (${new Date().toLocaleTimeString()})`;
   const emailBody = message || `Assalam-o-Alaikum,\n\nThis is a verified test email sent from Zentor Marketplace backend.\nAdmin Email configured: ${storeSettings.adminEmail}\nTime: ${new Date().toLocaleString()}`;
   
@@ -8366,9 +9618,9 @@ function generateStoreNLPReply(
         const payStatus = foundOrder.paymentStatus || 'Pending';
         const payMethod = foundOrder.paymentMethod || 'Cash on Delivery';
 
-        return `📦 **Order Tracking Details:**\n\n• **Order ID:** \`${foundOrder.orderId}\`\n• **Status:** **${status.toUpperCase()}**\n• **Customer:** ${foundOrder.customer?.name || 'Customer'} (${city})\n• **Courier Partner:** ${courier}\n• **Tracking No:** \`${tracking}\`\n• **Payment:** ${payMethod} (${payStatus})\n• **Grand Total:** **PKR ${grandTotal}**\n\n**Items in this Order:**\n${itemsText || '  • Items details processed'}\n\n🚚 **Estimated Delivery:** 2 to 4 business days to ${city}. Need immediate updates? WhatsApp us at **${currentSettings.whatsappNumber || '+92 331 9060667'}**.`;
+        return `📦 **Order Tracking Details:**\n\n• **Order ID:** \`${foundOrder.orderId}\`\n• **Status:** **${status.toUpperCase()}**\n• **Customer:** ${foundOrder.customer?.name || 'Customer'} (${city})\n• **Courier Partner:** ${courier}\n• **Tracking No:** \`${tracking}\`\n• **Payment:** ${payMethod} (${payStatus})\n• **Grand Total:** **PKR ${grandTotal}**\n\n**Items in this Order:**\n${itemsText || '  • Items details processed'}\n\n🚚 **Estimated Delivery:** 2 to 4 business days to ${city}. Need immediate updates? WhatsApp us at **${currentSettings.whatsappNumber || '+92 301 5973935'}**.`;
       } else {
-        return `⚠️ I could not find an active order matching **"${match[0]}"** in our database.\n\nPlease double check your Order ID (e.g. \`ZENTOR-1001\`) or reach out directly to our dispatch supervisor on WhatsApp at **${currentSettings.whatsappNumber || '+92 331 9060667'}** with your contact number.`;
+        return `⚠️ I could not find an active order matching **"${match[0]}"** in our database.\n\nPlease double check your Order ID (e.g. \`ZENTOR-1001\`) or reach out directly to our dispatch supervisor on WhatsApp at **${currentSettings.whatsappNumber || '+92 301 5973935'}** with your contact number.`;
       }
     } else {
       return `📦 **How to Track Your Order:**\n\nPlease reply with your **Order ID** (for example: \`ZENTOR-1001\`), or click on the **Order Tracking** tab in the top navigation.\n\nOnce you share your Order ID, I will instantly fetch your live courier status, tracking number, and delivery date!`;
@@ -8411,7 +9663,7 @@ function generateStoreNLPReply(
     textLower.includes('paise') ||
     textLower.includes('transfer')
   ) {
-    return `💳 **Accepted Payment Methods on ${currentSettings.storeName || 'Zentor Marketplace'}:**\n\n1. **Cash on Delivery (COD):** Pay at your doorstep anywhere in Pakistan.\n\n2. **EasyPaisa Mobile Account:**\n   • Account Number: **${currentSettings.easyPaisaNumber || '03319060667'}**\n   • Title: **Muhammad Zulqarnain / Zentor Store**\n\n3. **JazzCash Mobile Account:**\n   • Account Number: **${currentSettings.jazzCashNumber || '03319060667'}**\n   • Title: **Muhammad Zulqarnain / Zentor Store**\n\n4. **Direct Bank Transfer (Meezan Bank):**\n   • Bank: **${currentSettings.bankName || 'Meezan Bank Ltd'}**\n   • Account Number: **${currentSettings.bankAccountNumber || '02010108928374'}**\n   • Title: **${currentSettings.bankAccountTitle || 'ZENTOR STORE PK'}**\n\n*(For bank/wallet transfers, please attach your payment screenshot or Transaction ID at checkout for instant verification).*`;
+    return `💳 **Accepted Payment Methods on ${currentSettings.storeName || 'Zentor Marketplace'}:**\n\n1. **Cash on Delivery (COD):** Pay at your doorstep anywhere in Pakistan.\n\n2. **EasyPaisa Mobile Account:**\n   • Account Number: **${currentSettings.easyPaisaNumber || '03015973935'}**\n   • Title: **Muhammad Zulqarnain / Zentor Marketplace**\n\n3. **JazzCash Mobile Account:**\n   • Account Number: **${currentSettings.jazzCashNumber || '03015973935'}**\n   • Title: **Muhammad Zulqarnain / Zentor Marketplace**\n\n4. **Direct Bank Transfer (Meezan Bank):**\n   • Bank: **${currentSettings.bankName || 'Meezan Bank Ltd'}**\n   • Account Number: **${currentSettings.bankAccountNumber || '02010108928374'}**\n   • Title: **${currentSettings.bankAccountTitle || 'ZENTOR MARKETPLACE PK'}**\n\n*(For bank/wallet transfers, please attach your payment screenshot or Transaction ID at checkout for instant verification).*`;
   }
 
   // 5. Warranty & Return / Replacement Policy
@@ -8425,7 +9677,7 @@ function generateStoreNLPReply(
     textLower.includes('defect') ||
     textLower.includes('claim')
   ) {
-    return `🛡️ **7-Day Replacement & Checking Warranty Policy:**\n\n• Every product purchased from **${currentSettings.storeName || 'Zentor'}** is covered by our **7-Day Replacement Checking Warranty**.\n• If you notice any technical issue, hardware fault, or discrepancy, we will arrange a replacement or refund within 7 days.\n• **Important Tip:** Please record a brief video while unboxing your parcel to ensure instant claim processing without delay.\n\nTo file a warranty claim, contact our support team on WhatsApp at **${currentSettings.whatsappNumber || '+92 331 9060667'}**.`;
+    return `🛡️ **7-Day Replacement & Checking Warranty Policy:**\n\n• Every product purchased from **${currentSettings.storeName || 'Zentor'}** is covered by our **7-Day Replacement Checking Warranty**.\n• If you notice any technical issue, hardware fault, or discrepancy, we will arrange a replacement or refund within 7 days.\n• **Important Tip:** Please record a brief video while unboxing your parcel to ensure instant claim processing without delay.\n\nTo file a warranty claim, contact our support team on WhatsApp at **${currentSettings.whatsappNumber || '+92 301 5973935'}**.`;
   }
 
   // 6. Sell on Zentor / Seller Partner Program
@@ -8438,7 +9690,7 @@ function generateStoreNLPReply(
     textLower.includes('commission') ||
     textLower.includes('partner')
   ) {
-    return `🏪 **Sell on ${currentSettings.storeName || 'Zentor Marketplace'}:**\n\nStart selling your tech, gadgets, and products to thousands of buyers nationwide!\n\n• **Listing Fee:** **PKR 0** (100% Free to list products)\n• **Commission:** Flat **5%** commission only on delivered orders\n• **Payouts:** Weekly direct payments to your Bank Account, EasyPaisa, or JazzCash\n• **Logistics:** Nationwide courier pickup arranged directly from your location\n• **Dashboard:** Dedicated Seller Portal with live order management & inventory controls\n\n👉 Click **"Become a Seller"** in the top navigation bar to register your store in under 2 minutes!`;
+    return `🏪 **Sell on ${currentSettings.storeName || 'Zentor Marketplace'}:**\n\nStart selling your products across all categories (Fashion, Electronics, Home & Living, Beauty, Sports) to thousands of buyers nationwide!\n\n• **Listing Fee:** **PKR 0** (100% Free to list products)\n• **Commission:** Flat **5%** commission only on delivered orders\n• **Payouts:** Weekly direct payments to your Bank Account, EasyPaisa, or JazzCash\n• **Logistics:** Nationwide courier pickup arranged directly from your location\n• **Dashboard:** Dedicated Seller Portal with live order management & inventory controls\n\n👉 Click **"Become a Seller"** in the top navigation bar to register your store in under 2 minutes!`;
   }
 
   // 7. Wholesale & B2B Bulk Orders
@@ -8451,7 +9703,7 @@ function generateStoreNLPReply(
     textLower.includes('reseller') ||
     textLower.includes('dealer')
   ) {
-    return `🏢 **Wholesale & Bulk Purchasing at ${currentSettings.storeName || 'Zentor'}:**\n\nWe supply verified tech inventory to retailers, corporate clients, schools, and IT companies at wholesale rates:\n\n• **Minimum Order Quantity (MOQ):** Starts at **3 units**.\n• **Tiered Discounts:** **5% to 30% OFF** retail rates depending on volume.\n• **Quality Assurance:** 100% tested Grade-A units with checking warranty.\n• **Nationwide Safe Cargo:** Secure boxed shipping across Pakistan.\n\nVisit the **Wholesale** page or submit an instant bulk quote request on WhatsApp: **${currentSettings.whatsappNumber || '+92 331 9060667'}**.`;
+    return `🏢 **Wholesale & Bulk Purchasing at ${currentSettings.storeName || 'Zentor'}:**\n\nWe supply verified multi-category wholesale inventory to retailers, corporate clients, schools, and institutions across Pakistan:\n\n• **Minimum Order Quantity (MOQ):** Starts at **3 units**.\n• **Tiered Discounts:** **5% to 30% OFF** retail rates depending on volume.\n• **Quality Assurance:** 100% tested Grade-A products with checking warranty.\n• **Nationwide Safe Cargo:** Secure boxed shipping across Pakistan.\n\nVisit the **Wholesale** page or submit an instant bulk quote request on WhatsApp: **${currentSettings.whatsappNumber || '+92 301 5973935'}**.`;
   }
 
   // 8. Contact / Hotline / Admin Information
@@ -8466,7 +9718,7 @@ function generateStoreNLPReply(
     textLower.includes('admin') ||
     textLower.includes('zulqarnain')
   ) {
-    return `📞 **Official Contact & Support Channels:**\n\n• **Founder & Admin:** Muhammad Zulqarnain\n• **Official WhatsApp / Hotline:** **${currentSettings.whatsappNumber || '+92 331 9060667'}**\n• **Direct Phone:** **${currentSettings.contactPhone || '0331 9060667'}**\n• **Official Admin Email:** **${currentSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'}**\n• **Main Dispatch Hub:** Lahore, Pakistan\n• **Support Hours:** 24/7 Live Support\n\nFeel free to message us on WhatsApp anytime for instant personalized assistance!`;
+    return `📞 **Official Contact & Support Channels:**\n\n• **Founder & Admin:** Muhammad Zulqarnain\n• **Official WhatsApp / Hotline:** **${currentSettings.whatsappNumber || '+92 301 5973935'}**\n• **Direct Phone:** **${currentSettings.contactPhone || '0301 5973935'}**\n• **Official Admin Email:** **${currentSettings.adminEmail || 'zentor.admin@gmail.com'}**\n• **Main Dispatch Hub:** Lahore, Pakistan\n• **Support Hours:** 24/7 Live Support\n\nFeel free to message us on WhatsApp anytime for instant personalized assistance!`;
   }
 
   // 9. Product Search & Budget Laptop Inquiries (Dell, HP, Lenovo, Apple, Core i5, i7, Under 50k, Under 100k, etc.)
@@ -8568,12 +9820,12 @@ app.post('/api/chat', async (req, res) => {
 STORE IDENTITY & CONTACT:
 - Platform: ${storeSettings.storeName || 'Zentor Store & Marketplace'}
 - Founder / Administrator: Muhammad Zulqarnain
-- Official WhatsApp / Hotline: ${storeSettings.whatsappNumber || '+92 331 9060667'}
-- Admin Email: ${storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'}
-- Authorized Admin Emails: zulqarnain.ztoz@gmail.com, zzstorebyzul@gmail.com
+- Official WhatsApp / Hotline: ${storeSettings.whatsappNumber || '+92 301 5973935'}
+- Admin Email: ${storeSettings.adminEmail || 'zentor.admin@gmail.com'}
+- Authorized Admin Emails: zentor.admin@gmail.com, zzstorebyzul@gmail.com, zulqarnain.ztoz@gmail.com
 - Main Dispatch Hub: Lahore, Pakistan
 - Delivery Policy: Nationwide Cash on Delivery (COD) in 150+ cities via TCS, Trax, Leopard (2-4 business days). Lahore: PKR 200, Islamabad/Rawalpindi: PKR 250, Karachi/Peshawar: PKR 350.
-- Payment Methods: COD, EasyPaisa (${storeSettings.easyPaisaNumber || '03319060667'}), JazzCash (${storeSettings.jazzCashNumber || '03319060667'}), Meezan Bank (${storeSettings.bankAccountNumber || '02010108928374'} - ${storeSettings.bankAccountTitle || 'ZENTOR STORE PK'}).
+- Payment Methods: COD, EasyPaisa (${storeSettings.easyPaisaNumber || '03015973935'}), JazzCash (${storeSettings.jazzCashNumber || '03015973935'}), Meezan Bank (${storeSettings.bankAccountNumber || '02010108928374'} - ${storeSettings.bankAccountTitle || 'ZENTOR MARKETPLACE PK'}).
 - Warranty: 7-Day Replacement / Checking Warranty on all products.
 - Seller Program: 0 PKR listing fee, 5% flat commission, weekly payouts.
 

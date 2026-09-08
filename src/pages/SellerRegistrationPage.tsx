@@ -1232,9 +1232,9 @@ ${editProductForm.description || 'Full hardware check completed. Ready for immed
     }
   ];
 
-  const isApprovedSeller = user?.role === 'admin' || user?.role === 'seller' || user?.sellerStatus === 'approved' || existingApp?.status === 'approved' || !!myStore || user?.email === 'zulqarnain.ztoz@gmail.com';
+  const isApprovedSeller = user?.role === 'admin' || user?.role === 'seller' || user?.sellerStatus === 'approved' || existingApp?.status === 'approved' || !!myStore || user?.email === 'zentor.admin@gmail.com' || user?.email === 'zzstorebyzul@gmail.com' || user?.email === 'zulqarnain.ztoz@gmail.com';
   const isPendingSeller = !isApprovedSeller && (user?.sellerStatus === 'pending' || existingApp?.status === 'pending');
-  const isOfficialStore = myStore?.isOfficialStore || myStore?.id === 'admin-store' || myStore?.slug === 'zentor-official-store' || user?.role === 'admin' || user?.email === 'zulqarnain.ztoz@gmail.com';
+  const isOfficialStore = myStore?.isOfficialStore || myStore?.id === 'admin-store' || myStore?.slug === 'zentor-official-store' || user?.role === 'admin' || user?.email === 'zentor.admin@gmail.com' || user?.email === 'zzstorebyzul@gmail.com' || user?.email === 'zulqarnain.ztoz@gmail.com';
   const currentStoreName = myStore?.storeName || formData.storeName || (isOfficialStore ? 'Zentor Official Store' : 'Merchant Store');
   const currentStoreSlug = myStore?.slug || (isOfficialStore ? 'zentor-official-store' : 'my-store');
   const currentStoreLogo = myStore?.logoUrl || myStore?.storeLogo || formData.logoUrl;
@@ -4061,7 +4061,7 @@ ${editProductForm.description || 'Full hardware check completed. Ready for immed
                             setAccountPhone(e.target.value);
                             setFormData(prev => ({ ...prev, phone: e.target.value, whatsapp: e.target.value }));
                           }}
-                          placeholder="0331 9060667"
+                          placeholder="0301 5973935"
                           className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 pl-9 font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                         />
                         <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
@@ -4331,7 +4331,7 @@ ${editProductForm.description || 'Full hardware check completed. Ready for immed
                       required
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      placeholder="0331 9060667"
+                      placeholder="0301 5973935"
                       className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                     />
                   </div>
@@ -4345,7 +4345,7 @@ ${editProductForm.description || 'Full hardware check completed. Ready for immed
                       required
                       value={formData.whatsapp}
                       onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })}
-                      placeholder="+92 331 9060667"
+                      placeholder="+92 301 5973935"
                       className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                     />
                   </div>
@@ -4423,7 +4423,7 @@ ${editProductForm.description || 'Full hardware check completed. Ready for immed
                       type="tel"
                       value={formData.easyPaisaNumber}
                       onChange={(e) => setFormData({ ...formData, easyPaisaNumber: e.target.value })}
-                      placeholder="0331 9060667"
+                      placeholder="0301 5973935"
                       className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-slate-900 dark:text-white"
                     />
                   </div>
@@ -4436,7 +4436,7 @@ ${editProductForm.description || 'Full hardware check completed. Ready for immed
                       type="tel"
                       value={formData.jazzCashNumber}
                       onChange={(e) => setFormData({ ...formData, jazzCashNumber: e.target.value })}
-                      placeholder="0331 9060667"
+                      placeholder="0301 5973935"
                       className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-slate-900 dark:text-white"
                     />
                   </div>

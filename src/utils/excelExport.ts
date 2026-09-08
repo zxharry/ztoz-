@@ -24,7 +24,7 @@ function formatDateTime(isoString?: string): string {
 }
 
 /**
- * Format phone numbers safely for Excel to prevent dropping leading zero (e.g. 0331...) or scientific notation
+ * Format phone numbers safely for Excel to prevent dropping leading zero (e.g. 0301...) or scientific notation
  */
 function formatPhoneForExcel(phone?: string | number): string {
   if (!phone) return '';

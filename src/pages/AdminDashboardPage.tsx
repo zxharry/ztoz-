@@ -70,6 +70,7 @@ import { CATEGORIES } from '../data/initialLaptops';
 import { ZentorLogo } from '../components/ZentorLogo';
 import { exportOrdersToExcel, exportProductsToExcel, exportDailyReportsToExcel, exportToExcelCompatibleCSV } from '../utils/excelExport';
 import { useAuth, ALLOWED_ADMIN_EMAILS, isAuthorizedAdminEmail } from '../context/AuthContext';
+import { UniversalProductListingForm } from '../components/UniversalProductListingForm';
 
 interface AdminDashboardPageProps {
   laptops: Product[];
@@ -141,9 +142,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [sendingTestEmail, setSendingTestEmail] = useState(false);
   const [reportSuccessMsg, setReportSuccessMsg] = useState<string | null>(null);
   const [testEmailModalOpen, setTestEmailModalOpen] = useState(false);
-  const [testEmailAddress, setTestEmailAddress] = useState(storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com');
-  const [testEmailSubject, setTestEmailSubject] = useState('🔔 Zentor Store: Automated Test Notification');
-  const [testEmailBody, setTestEmailBody] = useState('Assalam-o-Alaikum,\n\nThis is a verified test email from Zentor Store backend email engine to confirm instant delivery.');
+  const [testEmailAddress, setTestEmailAddress] = useState(storeSettings.adminEmail || 'zentor.admin@gmail.com');
+  const [testEmailSubject, setTestEmailSubject] = useState('🔔 Zentor Marketplace: Automated Test Notification');
+  const [testEmailBody, setTestEmailBody] = useState('Assalam-o-Alaikum,\n\nThis is a verified test email from Zentor Marketplace backend email engine to confirm instant delivery.');
   const [isVerifyingSmtp, setIsVerifyingSmtp] = useState(false);
   const [smtpStatusMsg, setSmtpStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [resendingOrderId, setResendingOrderId] = useState<string | null>(null);
@@ -186,7 +187,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     try {
       const response = await fetch(input, { ...init, headers });
       if (response.status === 401 || response.status === 403) {
-        showToast('Admin authorization required. Please log in with the administrator account (zulqarnain.ztoz@gmail.com).', 'error');
+        showToast('Admin authorization required. Please log in with the administrator account (zentor.admin@gmail.com).', 'error');
       }
       return response;
     } catch (err: any) {
@@ -269,11 +270,19 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       }
 
       // Fetch Multi-Vendor data
-      const [appsRes, storesRes, payoutsRes] = await Promise.all([
+      const [appsRes, storesRes, payoutsRes, settingsRes] = await Promise.all([
         authFetch('/api/admin/seller-applications').catch(() => null),
         authFetch('/api/admin/stores').catch(() => null),
-        authFetch('/api/admin/payouts').catch(() => null)
+        authFetch('/api/admin/payouts').catch(() => null),
+        authFetch('/api/settings').catch(() => null)
       ]);
+
+      if (settingsRes && settingsRes.ok) {
+        const settingsData = await settingsRes.json();
+        if (settingsData.success && settingsData.settings && setStoreSettings) {
+          setStoreSettings(settingsData.settings);
+        }
+      }
 
       if (appsRes && appsRes.ok) {
         const appsData = await appsRes.json();
@@ -642,7 +651,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       const res = await authFetch('/api/admin/send-daily-report', { method: 'POST' });
       const data = await res.json();
       if (data.success) {
-        setReportSuccessMsg(`Daily report dispatched to ${data.recipient || storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'} at ${new Date().toLocaleTimeString()}!`);
+        setReportSuccessMsg(`Daily report dispatched to ${data.recipient || storeSettings.adminEmail || 'zentor.admin@gmail.com'} at ${new Date().toLocaleTimeString()}!`);
         showToast('Daily sales & inventory report dispatched to Admin Email!', 'success');
         fetchData();
       } else {
@@ -663,7 +672,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       const res = await authFetch('/api/admin/send-telemetry-digest', { method: 'POST' });
       const data = await res.json();
       if (data.success) {
-        showToast(`Traffic & user visit click report dispatched to ${data.recipient || storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'}!`, 'success');
+        showToast(`Traffic & user visit click report dispatched to ${data.recipient || storeSettings.adminEmail || 'zentor.admin@gmail.com'}!`, 'success');
         fetchData();
       } else {
         showToast('Traffic report logged.', 'info');
@@ -1039,50 +1048,32 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   };
 
   // Save / Update Product
-  const handleSaveProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingLaptop || !editingLaptop.name) return;
+  const handleSaveProduct = async (formDataOrEvent?: any) => {
+    if (formDataOrEvent && typeof formDataOrEvent.preventDefault === 'function') {
+      formDataOrEvent.preventDefault();
+    }
+    const rawData = (formDataOrEvent && typeof formDataOrEvent.preventDefault !== 'function')
+      ? formDataOrEvent
+      : editingLaptop;
+    if (!rawData || !rawData.name) return;
 
     const fullProduct: Product = {
-      id: editingLaptop.id || 'prod-' + Date.now().toString().slice(-6),
-      name: editingLaptop.name || 'New Product',
-      category: editingLaptop.category || 'Fashion & Clothing',
-      subCategory: editingLaptop.subCategory || '',
-      brand: editingLaptop.brand || 'General',
-      model: editingLaptop.model || 'Model X',
-      generation: editingLaptop.generation || 'Latest',
-      processor: editingLaptop.processor || '',
-      processorGen: editingLaptop.processorGen || '',
-      ram: editingLaptop.ram || '',
-      ramType: editingLaptop.ramType || '',
-      storage: editingLaptop.storage || '',
-      storageType: editingLaptop.storageType || '',
-      displaySize: editingLaptop.displaySize || '',
-      resolution: editingLaptop.resolution || '',
-      graphics: editingLaptop.graphics || '',
-      os: editingLaptop.os || '',
-      keyboard: editingLaptop.keyboard || '',
-      batteryHealth: editingLaptop.batteryHealth || '',
-      batteryBackup: editingLaptop.batteryBackup || '',
-      condition: editingLaptop.condition || 'Fresh Imported',
-      warranty: editingLaptop.warranty || '1 Month Checking Warranty',
-      sku: editingLaptop.sku || `Zentor-${Date.now().toString().slice(-6)}`,
-      stock: Number(editingLaptop.stock) ?? 5,
-      price: Number(editingLaptop.price) ?? 100000,
-      marketPrice: Number(editingLaptop.marketPrice) ?? 120000,
-      wholesalePrice: editingLaptop.wholesalePrice ? Number(editingLaptop.wholesalePrice) : undefined,
-      isFeatured: Boolean(editingLaptop.isFeatured),
-      isDealOfTheDay: Boolean(editingLaptop.isDealOfTheDay),
-      isWholesaleAvailable: Boolean(editingLaptop.isWholesaleAvailable),
-      badge: editingLaptop.badge || '',
-      description: editingLaptop.description || 'Pristine condition product.',
-      includes: editingLaptop.includes || ['Original Accessories', 'Checking Warranty Card'],
-      ports: editingLaptop.ports || '',
-      weight: editingLaptop.weight || '',
-      color: editingLaptop.color || '',
-      images: editingLaptop.images && editingLaptop.images.length > 0 
-        ? editingLaptop.images 
-        : ['https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?auto=format&fit=crop&w=1000&q=80']
+      ...rawData,
+      id: rawData.id || 'prod-' + Date.now().toString().slice(-6),
+      name: rawData.name || 'New Product',
+      category: rawData.category || 'Electronics',
+      subCategory: rawData.subCategory || '',
+      brand: rawData.brand || 'General',
+      condition: rawData.condition || 'Brand New',
+      warranty: rawData.warranty || '7 Days Checking Warranty',
+      sku: rawData.sku || `Zentor-${Date.now().toString().slice(-6)}`,
+      stock: Number(rawData.stock) >= 0 ? Number(rawData.stock) : 5,
+      price: Number(rawData.price) || 0,
+      marketPrice: Number(rawData.marketPrice) || Number(rawData.price) || 0,
+      description: rawData.description || '',
+      images: Array.isArray(rawData.images) && rawData.images.length > 0 
+        ? rawData.images 
+        : ['https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1000&q=80']
     };
 
     try {
@@ -1504,11 +1495,11 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       : '  *✓* All inventory units healthy';
 
     const text = 
-`*Zentor STORE - DAILY EXECUTIVE SALES & INVENTORY REPORT*
+`*Zentor MARKETPLACE - DAILY EXECUTIVE SALES & INVENTORY REPORT*
 =================================
 *Date:* ${dateStr}
-*Target Admin:* ${storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'}
-*Store:* ${storeSettings.storeName || 'Zentor Store Pakistan'}
+*Target Admin:* ${storeSettings.adminEmail || 'zentor.admin@gmail.com'}
+*Store:* ${storeSettings.storeName || 'Zentor Marketplace Pakistan'}
 
 *FINANCIAL SUMMARY*
 * Gross Sales Volume: PKR ${revenue.toLocaleString()}
@@ -1525,9 +1516,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 * Low Stock Warnings (<= 2 units): ${lowStock ? lowStock.length : 0} items
 ${lowStockText}
 
-*Generated automatically via Zentor Store Control System*`;
+*Generated automatically via Zentor Marketplace Control System*`;
 
-    const phone = (storeSettings.whatsappNumber || '+923319060667').replace(/[^0-9]/g, '');
+    const phone = (storeSettings.whatsappNumber || '+923015973935').replace(/[^0-9]/g, '');
     const url = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
     setReportSuccessMsg(`WhatsApp report generated! Opening direct chat window...`);
@@ -1600,7 +1591,7 @@ ${lowStockText}
             Administrator Authentication Required
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-            The Zentor Store Management Panel is protected by server-side authentication and authorization. Only authorized administrators (<strong>zulqarnain.ztoz@gmail.com</strong>, <strong>zzstorebyzul@gmail.com</strong>) can access store analytics, inventory management, customer orders, and site controls.
+            The Zentor Marketplace Management Panel is protected by server-side authentication and authorization. Only authorized administrators (<strong>zentor.admin@gmail.com</strong>) can access store analytics, inventory management, customer orders, and site controls.
           </p>
         </div>
 
@@ -1842,7 +1833,7 @@ ${lowStockText}
                   className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs py-3 rounded-xl flex items-center justify-center gap-2 shadow-md transition-all"
                 >
                   <Send className="w-4 h-4" />
-                  <span>Email Daily Report to {storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'}</span>
+                  <span>Email Daily Report to {storeSettings.adminEmail || 'zentor.admin@gmail.com'}</span>
                 </button>
 
                 <button
@@ -2925,7 +2916,7 @@ ${lowStockText}
                 Automated Email & Traffic Dispatch Engine
               </h2>
               <p className="text-xs text-slate-300 leading-relaxed">
-                All visitor clicks, page views, and daily sales/inventory records are automatically dispatched to <strong>{storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'}</strong> at 23:59 PST and on demand.
+                All visitor clicks, page views, and daily sales/inventory records are automatically dispatched to <strong>{storeSettings.adminEmail || 'zentor.admin@gmail.com'}</strong> at 23:59 PST and on demand.
               </p>
             </div>
 
@@ -2987,7 +2978,7 @@ ${lowStockText}
                 </h3>
               </div>
               <span className="text-xs text-slate-400 font-mono">
-                Auto-updating • Recipient: <strong className="text-amber-500">{storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'}</strong>
+                Auto-updating • Recipient: <strong className="text-amber-500">{storeSettings.adminEmail || 'zentor.admin@gmail.com'}</strong>
               </span>
             </div>
 
@@ -3156,7 +3147,7 @@ ${lowStockText}
                 Outbound Email Engine & Dispatch Logs
               </h2>
               <p className="text-xs text-slate-500">
-                All order confirmations, tracking alerts, visitor telemetry digests, and daily summaries dispatched to <strong>{storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'}</strong>.
+                All order confirmations, tracking alerts, visitor telemetry digests, and daily summaries dispatched to <strong>{storeSettings.adminEmail || 'zentor.admin@gmail.com'}</strong>.
               </p>
             </div>
             
@@ -3758,7 +3749,7 @@ ${lowStockText}
                 </label>
                 <input
                   type="email"
-                  value={storeSettings.adminEmail || 'zulqarnain.ztoz@gmail.com'}
+                  value={storeSettings.adminEmail || 'zentor.admin@gmail.com'}
                   onChange={(e) => setStoreSettings({ ...storeSettings, adminEmail: e.target.value })}
                   className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 font-bold text-slate-900 dark:text-white"
                 />
@@ -3767,7 +3758,7 @@ ${lowStockText}
 
             <div>
               <label className="font-bold block text-slate-900 dark:text-white mb-1">
-                Custom Logo URL (Leave empty to use built-in Zentor Store SVG Logo)
+                Custom Logo URL (Leave empty to use built-in Zentor Marketplace SVG Logo)
               </label>
               <input
                 type="text"
@@ -3797,7 +3788,7 @@ ${lowStockText}
                 </label>
                 <input
                   type="text"
-                  value={storeSettings.whatsappNumber || '+923319060667'}
+                  value={storeSettings.whatsappNumber || '+923015973935'}
                   onChange={(e) => setStoreSettings({ ...storeSettings, whatsappNumber: e.target.value })}
                   className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-bold"
                 />
@@ -3809,7 +3800,7 @@ ${lowStockText}
                 </label>
                 <input
                   type="text"
-                  value={storeSettings.easyPaisaNumber || '0331-9060667'}
+                  value={storeSettings.easyPaisaNumber || '0301-5973935'}
                   onChange={(e) => setStoreSettings({ ...storeSettings, easyPaisaNumber: e.target.value })}
                   className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-bold"
                 />
@@ -3821,7 +3812,7 @@ ${lowStockText}
                 </label>
                 <input
                   type="text"
-                  value={storeSettings.jazzCashNumber || '0331-9060667'}
+                  value={storeSettings.jazzCashNumber || '0301-5973935'}
                   onChange={(e) => setStoreSettings({ ...storeSettings, jazzCashNumber: e.target.value })}
                   className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-bold"
                 />
@@ -3830,7 +3821,7 @@ ${lowStockText}
 
             {/* SMTP & Nodemailer Engine Configuration */}
             <div className="p-5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
                     <Mail className="w-4 h-4 text-amber-500" />
@@ -3844,7 +3835,7 @@ ${lowStockText}
                   type="button"
                   onClick={handleVerifySmtp}
                   disabled={isVerifyingSmtp}
-                  className="bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-xs disabled:opacity-60"
+                  className="bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-xs disabled:opacity-60 cursor-pointer self-start sm:self-auto"
                 >
                   {isVerifyingSmtp ? (
                     <>
@@ -3858,6 +3849,22 @@ ${lowStockText}
                     </>
                   )}
                 </button>
+              </div>
+
+              {/* Step-by-Step Google App Password Setup Guide */}
+              <div className="p-3.5 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-xl text-xs text-slate-800 dark:text-slate-200 space-y-2">
+                <div className="flex items-center gap-1.5 font-bold text-amber-900 dark:text-amber-300 text-xs">
+                  <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  <span>How to authenticate {storeSettings.smtpUser || 'zentor.admin@gmail.com'} with Gmail SMTP:</span>
+                </div>
+                <ol className="list-decimal list-inside space-y-1 text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed font-medium">
+                  <li>Sign into your Google Account: <span className="font-bold text-slate-900 dark:text-white">{storeSettings.smtpUser || 'zentor.admin@gmail.com'}</span></li>
+                  <li>Go to <strong>Manage your Google Account → Security</strong> and turn <strong>2-Step Verification ON</strong></li>
+                  <li>Search for <strong>"App passwords"</strong> or navigate to <span className="font-mono bg-white dark:bg-slate-900 px-1 py-0.5 rounded border border-amber-200 dark:border-amber-900">myaccount.google.com/apppasswords</span></li>
+                  <li>Name the app <strong>"Zentor Marketplace"</strong> and click <strong>Create</strong></li>
+                  <li>Copy the generated <strong>16-character password</strong> and paste it into the <strong>SMTP App Password</strong> field below</li>
+                  <li>Click <strong>Save Zentor Marketplace Settings</strong>, then click <strong>Test SMTP Connection</strong> to verify</li>
+                </ol>
               </div>
 
               {smtpStatusMsg && (
@@ -3885,16 +3892,52 @@ ${lowStockText}
                 </div>
 
                 <div>
-                  <label className="font-bold block text-slate-700 dark:text-slate-300 mb-1">
-                    SMTP Port
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-bold text-slate-700 dark:text-slate-300">
+                      SMTP Port
+                    </label>
+                    <span className="text-[10px] font-semibold text-slate-500">
+                      {storeSettings.smtpPort === 465 ? '🔒 Direct SSL' : '⚡ STARTTLS'}
+                    </span>
+                  </div>
                   <input
                     type="number"
                     placeholder="465 (SSL) or 587 (TLS)"
                     value={storeSettings.smtpPort || ''}
-                    onChange={(e) => setStoreSettings({ ...storeSettings, smtpPort: parseInt(e.target.value, 10) || 587 })}
+                    onChange={(e) => {
+                      const p = parseInt(e.target.value, 10) || 465;
+                      setStoreSettings({
+                        ...storeSettings,
+                        smtpPort: p,
+                        smtpSecure: p === 465
+                      });
+                    }}
                     className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono text-xs"
                   />
+                  <div className="flex items-center gap-1.5 mt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setStoreSettings({ ...storeSettings, smtpPort: 465, smtpSecure: true })}
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors cursor-pointer ${
+                        (storeSettings.smtpPort === 465 || !storeSettings.smtpPort)
+                          ? 'bg-amber-500 text-slate-950 border-amber-600'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      465 (SSL Direct - Recommended)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStoreSettings({ ...storeSettings, smtpPort: 587, smtpSecure: false })}
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors cursor-pointer ${
+                        storeSettings.smtpPort === 587
+                          ? 'bg-amber-500 text-slate-950 border-amber-600'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      587 (TLS / STARTTLS)
+                    </button>
+                  </div>
                 </div>
 
                 <div>
@@ -3903,7 +3946,7 @@ ${lowStockText}
                   </label>
                   <input
                     type="text"
-                    placeholder="zulqarnain.ztoz@gmail.com"
+                    placeholder="zentor.admin@gmail.com"
                     value={storeSettings.smtpUser || ''}
                     onChange={(e) => setStoreSettings({ ...storeSettings, smtpUser: e.target.value })}
                     className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono text-xs"
@@ -3929,7 +3972,7 @@ ${lowStockText}
                   </label>
                   <input
                     type="text"
-                    placeholder='"Zentor Store" <zulqarnain.ztoz@gmail.com>'
+                    placeholder='"Zentor Marketplace" <zentor.admin@gmail.com>'
                     value={storeSettings.smtpFrom || ''}
                     onChange={(e) => setStoreSettings({ ...storeSettings, smtpFrom: e.target.value })}
                     className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono text-xs"
@@ -3942,7 +3985,7 @@ ${lowStockText}
               type="submit"
               className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs py-3.5 rounded-xl shadow-md transition-all"
             >
-              Save Zentor Store Settings
+              Save Zentor Marketplace Settings
             </button>
           </form>
         </div>
@@ -4116,563 +4159,20 @@ ${lowStockText}
         </div>
       )}
 
-      {/* MODAL: ADD / EDIT PRODUCT */}
+      {/* MODAL: UNIVERSAL MULTI-CATEGORY PRODUCT LISTING */}
       {productModalOpen && editingLaptop && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-200 dark:border-slate-800">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
-              <div>
-                <span className="text-[10px] font-black text-amber-500 uppercase">Product Specifications</span>
-                <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                  {editingLaptop.id ? `Edit ${editingLaptop.name}` : 'Add New Product to Zentor Store'}
-                </h3>
-              </div>
-              <button onClick={() => setProductModalOpen(false)} className="text-slate-400">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveProduct} className="space-y-4 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-1">
-                  <label className="font-bold block mb-1">Product Title *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Apple iPhone 15 Pro Max 256GB"
-                    value={editingLaptop.name || ''}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, name: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold block mb-1">Department / Category *</label>
-                  <select
-                    value={editingLaptop.category || 'Fashion & Clothing'}
-                    onChange={(e) => {
-                      const newCatName = e.target.value;
-                      const catObj = categories.find(c => c.name.toLowerCase() === newCatName.toLowerCase());
-                      const defaultSub = catObj?.subcategories?.[0] || '';
-                      setEditingLaptop({ ...editingLaptop, category: newCatName, subCategory: defaultSub });
-                    }}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-bold"
-                  >
-                    {categories.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="font-bold block mb-1">Subcategory</label>
-                  {(() => {
-                    const catObj = categories.find(c => c.name.toLowerCase() === (editingLaptop.category || '').toLowerCase());
-                    const subList = catObj?.subcategories || [];
-                    return subList.length > 0 ? (
-                      <select
-                        value={editingLaptop.subCategory || ''}
-                        onChange={(e) => setEditingLaptop({ ...editingLaptop, subCategory: e.target.value })}
-                        className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-bold"
-                      >
-                        <option value="">-- Select Subcategory --</option>
-                        {subList.map((sub, sIdx) => (
-                          <option key={sIdx} value={sub}>{sub}</option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        type="text"
-                        placeholder="e.g. Men's Clothing"
-                        value={editingLaptop.subCategory || ''}
-                        onChange={(e) => setEditingLaptop({ ...editingLaptop, subCategory: e.target.value })}
-                        className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-medium"
-                      />
-                    );
-                  })()}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div>
-                  <label className="font-bold block mb-1">Brand</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Apple, Dell, Sony"
-                    value={editingLaptop.brand || ''}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, brand: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold block mb-1">Price (PKR) *</label>
-                  <input
-                    type="number"
-                    required
-                    value={editingLaptop.price || ''}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, price: Number(e.target.value) })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-black text-amber-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold block mb-1">Market / Cut Price (PKR)</label>
-                  <input
-                    type="number"
-                    value={editingLaptop.marketPrice || ''}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, marketPrice: Number(e.target.value) })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold block mb-1">Stock Units *</label>
-                  <input
-                    type="number"
-                    required
-                    value={editingLaptop.stock ?? 5}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, stock: Number(e.target.value) })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-bold"
-                  />
-                </div>
-              </div>
-
-              {/* Specs */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div>
-                  <label className="font-bold block mb-1">Processor / Chipset</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. A17 Pro / Core i7-12700H"
-                    value={editingLaptop.processor || ''}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, processor: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold block mb-1">RAM / Memory</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 8GB / 16GB Unified"
-                    value={editingLaptop.ram || ''}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, ram: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold block mb-1">Storage</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 256GB NVMe SSD"
-                    value={editingLaptop.storage || ''}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, storage: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold block mb-1">Display / Screen</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 6.7 inch OLED 120Hz / 15.6 FHD"
-                    value={editingLaptop.displaySize || ''}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, displaySize: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
-                  />
-                </div>
-              </div>
-
-              {/* Condition & Warranty */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div>
-                  <label className="font-bold block mb-1">Condition</label>
-                  <select
-                    value={editingLaptop.condition || 'Fresh Imported'}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, condition: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-bold"
-                  >
-                    <option value="Brand New">Brand New</option>
-                    <option value="Fresh Imported">Fresh Imported</option>
-                    <option value="Open Box">Open Box</option>
-                    <option value="Refurbished">Refurbished</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="font-bold block mb-1">Warranty</label>
-                  <input
-                    type="text"
-                    value={editingLaptop.warranty || '1 Month Checking Warranty'}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, warranty: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold block mb-1">SKU / Serial ID</label>
-                  <input
-                    type="text"
-                    value={editingLaptop.sku || ''}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, sku: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold block mb-1">Badge Tag</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. HOT DEAL, TOP PICK"
-                    value={editingLaptop.badge || ''}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, badge: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
-                  />
-                </div>
-              </div>
-
-              {/* Physical, Battery & Connectivity Details */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div>
-                  <label className="font-bold block mb-1">Color / Finish</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Space Gray, Titanium"
-                    value={editingLaptop.color || ''}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, color: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold block mb-1">Battery Health & Backup</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 100% Health / 6+ Hours"
-                    value={editingLaptop.batteryHealth || ''}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, batteryHealth: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold block mb-1">Ports & Connectivity</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 2x Thunderbolt 4, HDMI, USB-C"
-                    value={editingLaptop.ports || ''}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, ports: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold block mb-1">Weight / Dimensions</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 1.4 kg / Sleek Profile"
-                    value={editingLaptop.weight || ''}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, weight: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"
-                  />
-                </div>
-              </div>
-
-              {/* PRODUCT GENERAL DESCRIPTION & OVERVIEW */}
-              <div className="space-y-3 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
-                    <label className="font-black text-slate-900 dark:text-white flex items-center gap-1.5 text-xs">
-                      <FileText className="w-4 h-4 text-amber-500" />
-                      <span>Product General Description & Buyer Overview *</span>
-                    </label>
-                    <p className="text-[11px] text-slate-500">
-                      This description is shown prominently to customers when they view, evaluate, and buy the product.
-                    </p>
-                  </div>
-                  
-                  {/* Quick Auto-Template Helpers */}
-                  <div className="flex flex-wrap gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const template = `The ${editingLaptop.name || 'Device'} is tested, verified, and comes in ${editingLaptop.condition || 'Fresh Imported'} condition.\n\nKey Highlights:\n• Fast and responsive performance with ${editingLaptop.processor || 'high-speed processor'}\n• ${editingLaptop.ram || 'High capacity RAM'} paired with ${editingLaptop.storage || 'ultra-fast SSD'}\n• Crystal-clear ${editingLaptop.displaySize || 'vibrant display'}\n• Backed by Zentor Store's genuine ${editingLaptop.warranty || '1 Month Checking Warranty'}.`;
-                        setEditingLaptop({ ...editingLaptop, description: template });
-                      }}
-                      className="text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500 hover:text-slate-950 px-2 py-1 rounded-lg border border-amber-500/20 transition-all cursor-pointer flex items-center gap-1"
-                    >
-                      <Sparkles className="w-3 h-3" /> Auto-Format Spec Description
-                    </button>
-                  </div>
-                </div>
-
-                <textarea
-                  rows={4}
-                  placeholder="Enter detailed product description, highlights, condition notes, aesthetic quality, and reasons to buy..."
-                  value={editingLaptop.description || ''}
-                  onChange={(e) => setEditingLaptop({ ...editingLaptop, description: e.target.value })}
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-xs leading-relaxed focus:ring-2 focus:ring-amber-500/30"
-                />
-
-                {/* What's In The Box helper */}
-                <div className="space-y-1.5 pt-2 border-t border-slate-200 dark:border-slate-700">
-                  <label className="font-bold text-[11px] text-slate-800 dark:text-slate-200 block">
-                    What's In The Box (Package Includes)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Original Box, Fast Charger 65W, Power Cable, Warranty Card (comma separated)"
-                    value={Array.isArray(editingLaptop.includes) ? editingLaptop.includes.join(', ') : (editingLaptop.includes || '')}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const arr = val.split(',').map(s => s.trim()).filter(Boolean);
-                      setEditingLaptop({ ...editingLaptop, includes: arr });
-                    }}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs"
-                  />
-                </div>
-              </div>
-
-              {/* Product Photos & Gallery Management */}
-              <div className="space-y-3 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
-                    <label className="font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-                      <ImageIcon className="w-4 h-4 text-amber-500" />
-                      <span>Product Photos & Gallery *</span>
-                    </label>
-                    <p className="text-[11px] text-slate-500">
-                      Upload high-res photos, drag & drop files from your computer, or paste direct URLs.
-                    </p>
-                  </div>
-                  <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-100 dark:bg-amber-950/80 px-2.5 py-0.5 rounded-full self-start sm:self-auto">
-                    {(editingLaptop.images?.length || 0)} Photo(s) Attached
-                  </span>
-                </div>
-
-                {/* Drag & Drop Upload Zone */}
-                <div
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDragOverUploadArea(true);
-                  }}
-                  onDragLeave={() => setDragOverUploadArea(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setDragOverUploadArea(false);
-                    if (e.dataTransfer.files) {
-                      handleProductImageFilesUpload(e.dataTransfer.files);
-                    }
-                  }}
-                  className={`border-2 border-dashed rounded-2xl p-4 text-center transition-all cursor-pointer ${
-                    dragOverUploadArea 
-                      ? 'border-amber-500 bg-amber-500/10 scale-[1.01]' 
-                      : 'border-slate-300 dark:border-slate-600 hover:border-amber-500/60 bg-white dark:bg-slate-900/50'
-                  }`}
-                  onClick={() => {
-                    const inputEl = document.getElementById('product-file-upload-input');
-                    if (inputEl) inputEl.click();
-                  }}
-                >
-                  <input
-                    id="product-file-upload-input"
-                    type="file"
-                    multiple
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      if (e.target.files) {
-                        handleProductImageFilesUpload(e.target.files);
-                      }
-                    }}
-                  />
-                  {isUploadingProductImage ? (
-                    <div className="flex items-center justify-center gap-2 py-2 text-amber-500">
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                      <span className="font-bold text-xs">Processing and encoding product images...</span>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center gap-1.5 py-1">
-                      <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
-                        <Upload className="w-5 h-5" />
-                      </div>
-                      <div className="font-bold text-xs text-slate-800 dark:text-slate-200">
-                        Click to upload photos or drag & drop files here
-                      </div>
-                      <div className="text-[10px] text-slate-400">
-                        Supports JPG, PNG, WEBP, GIF (Multiple files allowed)
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Or Paste Image URL */}
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <input
-                      type="url"
-                      placeholder="Paste image URL (e.g. https://images.unsplash.com/...)"
-                      value={productImageInputUrl}
-                      onChange={(e) => setProductImageInputUrl(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAddProductImageUrl();
-                        }
-                      }}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleAddProductImageUrl}
-                    className="bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1 transition-all shrink-0"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add URL</span>
-                  </button>
-                </div>
-
-                {/* Quick Presets */}
-                <div className="space-y-1">
-                  <div className="text-[10px] font-bold uppercase text-slate-400">Quick High-Res Catalog Presets:</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {PRESET_PRODUCT_IMAGES.map((preset, pIdx) => (
-                      <button
-                        key={pIdx}
-                        type="button"
-                        onClick={() => {
-                          setEditingLaptop(prev => {
-                            if (!prev) return prev;
-                            const existing = Array.isArray(prev.images) ? prev.images : [];
-                            return { ...prev, images: [...existing, preset.url] };
-                          });
-                          showToast(`Added ${preset.label} photo!`, 'success');
-                        }}
-                        className="bg-white dark:bg-slate-900 hover:bg-amber-500/10 hover:border-amber-500/40 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-[10px] font-bold flex items-center gap-1 transition-all"
-                      >
-                        <Sparkles className="w-2.5 h-2.5 text-amber-500" />
-                        <span>{preset.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Gallery List Thumbnails */}
-                {Array.isArray(editingLaptop.images) && editingLaptop.images.length > 0 ? (
-                  <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700">
-                    <div className="text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
-                      <span>Current Photos Gallery ({editingLaptop.images.length})</span>
-                      <span>★ First image is Primary Cover</span>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                      {editingLaptop.images.map((imgUrl, imgIdx) => (
-                        <div
-                          key={imgIdx}
-                          className={`relative group rounded-xl overflow-hidden border bg-slate-900 aspect-video flex items-center justify-center ${
-                            imgIdx === 0 
-                              ? 'border-amber-500 ring-2 ring-amber-500/30' 
-                              : 'border-slate-200 dark:border-slate-700'
-                          }`}
-                        >
-                          <img
-                            src={imgUrl}
-                            alt=""
-                            className="w-full h-full object-cover"
-                            onError={(e) => {
-                              (e.target as any).src = 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?auto=format&fit=crop&w=600&q=80';
-                            }}
-                          />
-
-                          {/* Primary Badge */}
-                          {imgIdx === 0 && (
-                            <span className="absolute top-1.5 left-1.5 bg-amber-500 text-slate-950 font-black text-[9px] uppercase px-1.5 py-0.5 rounded shadow-sm flex items-center gap-0.5">
-                              ★ Primary
-                            </span>
-                          )}
-
-                          {/* Hover Actions */}
-                          <div className="absolute inset-0 bg-slate-950/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-1">
-                            {imgIdx !== 0 && (
-                              <button
-                                type="button"
-                                onClick={() => handleSetPrimaryProductImage(imgIdx)}
-                                className="bg-amber-500 hover:bg-amber-400 text-slate-950 p-1.5 rounded-lg text-[10px] font-black flex items-center gap-1"
-                                title="Make this the primary cover photo"
-                              >
-                                <Check className="w-3 h-3" />
-                                <span>Set Cover</span>
-                              </button>
-                            )}
-
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveProductImage(imgIdx)}
-                              className="bg-red-600 hover:bg-red-500 text-white p-1.5 rounded-lg text-[10px] font-black"
-                              title="Delete photo"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 rounded-xl text-amber-700 dark:text-amber-400 text-xs font-bold flex items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
-                    <span>Please upload or paste at least one photo for this product listing.</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Toggles */}
-              <div className="flex items-center gap-6 pt-2">
-                <label className="flex items-center gap-2 font-bold cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(editingLaptop.isFeatured)}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, isFeatured: e.target.checked })}
-                    className="accent-amber-500 w-4 h-4"
-                  />
-                  <span>Featured on Homepage</span>
-                </label>
-
-                <label className="flex items-center gap-2 font-bold cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(editingLaptop.isDealOfTheDay)}
-                    onChange={(e) => setEditingLaptop({ ...editingLaptop, isDealOfTheDay: e.target.checked })}
-                    className="accent-amber-500 w-4 h-4"
-                  />
-                  <span>Flash Sale Deal of the Day</span>
-                </label>
-              </div>
-
-              <div className="flex gap-2 pt-2">
-                {editingLaptop.id && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (editingLaptop.id) {
-                        handleDeleteProduct(editingLaptop.id, editingLaptop.name || 'Product');
-                      }
-                    }}
-                    className="p-3 bg-red-100 dark:bg-red-950/60 hover:bg-red-200 dark:hover:bg-red-900 text-red-600 dark:text-red-400 rounded-xl transition-colors flex items-center justify-center shrink-0"
-                    title="Delete Product"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
-                <button
-                  type="submit"
-                  className="flex-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs py-3 rounded-xl shadow-md transition-all"
-                >
-                  Save Product to Catalog
-                </button>
-              </div>
-            </form>
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm overflow-y-auto p-2 sm:p-6 flex items-start justify-center">
+          <div className="w-full max-w-6xl my-2 sm:my-6">
+            <UniversalProductListingForm
+              initialData={editingLaptop}
+              isAdmin={true}
+              storeName="Zentor Official Store"
+              onSave={handleSaveProduct}
+              onCancel={() => {
+                setProductModalOpen(false);
+                setEditingLaptop(null);
+              }}
+            />
           </div>
         </div>
       )}
@@ -5043,7 +4543,7 @@ ${lowStockText}
                   required
                   value={testEmailAddress}
                   onChange={(e) => setTestEmailAddress(e.target.value)}
-                  placeholder="e.g. zulqarnain.ztoz@gmail.com"
+                  placeholder="e.g. zentor.admin@gmail.com"
                   className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 font-semibold"
                 />
               </div>

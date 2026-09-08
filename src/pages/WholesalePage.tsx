@@ -29,8 +29,8 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({ storeSettings }) =
     notes: ''
   });
 
-  const whatsappMessage = `Assalam-o-Alaikum, I am interested in wholesale tech pricing from Zentor Store. Please share your current bulk catalog and wholesale rates. My Business: ${formData.businessName || 'Reseller'} (${formData.city}), Required Quantity: ${formData.quantity}, Category: ${formData.category}.`;
-  const whatsappUrl = `https://wa.me/${(storeSettings.whatsappNumber || '+923319060667').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(whatsappMessage)}`;
+  const whatsappMessage = `Assalam-o-Alaikum, I am interested in wholesale pricing from Zentor Marketplace. Please share your current bulk catalog and wholesale rates. My Business: ${formData.businessName || 'Reseller'} (${formData.city}), Required Quantity: ${formData.quantity}, Category: ${formData.category}.`;
+  const whatsappUrl = `https://wa.me/${(storeSettings.whatsappNumber || '+923015973935').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(whatsappMessage)}`;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,15 +47,15 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({ storeSettings }) =
         <div className="relative z-10 max-w-3xl space-y-4">
           <div className="inline-flex items-center gap-2 bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-black px-3.5 py-1.5 rounded-full uppercase tracking-wider">
             <Tag className="w-4 h-4 text-amber-400" />
-            <span>Zentor STORE B2B & WHOLESALE SUPPLY</span>
+            <span>Zentor MARKETPLACE B2B & WHOLESALE SUPPLY</span>
           </div>
 
           <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight">
-            Wholesale Tech & Electronics Supply for Resellers & Corporate
+            Wholesale & Bulk Supply for Resellers, Retailers & Corporate
           </h1>
 
           <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-            Directly source fresh imported laptops, flagship smartphones, audio gear, and components at competitive dealer wholesale rates. We supply retail tech shops, IT institutes, software houses, and corporate offices nationwide across Pakistan.
+            Directly source multi-department products across fashion, electronics, home essentials, beauty, sports, and consumer goods at unmatched distributor rates. We supply retail shops, institutional vendors, and corporate offices nationwide across Pakistan.
           </p>
 
           <div className="flex flex-wrap gap-4 pt-2">

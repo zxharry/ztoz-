@@ -19,7 +19,7 @@ export const FloatingWhatsApp: React.FC<FloatingWhatsAppProps> = ({ storeSetting
   ];
 
   const sendWhatsApp = (text: string) => {
-    const cleanPhone = storeSettings.whatsappNumber.replace(/[^0-9]/g, '');
+    const cleanPhone = (storeSettings?.whatsappNumber || '+923015973935').replace(/[^0-9]/g, '');
     const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
     window.location.href = url;
     setIsOpen(false);
