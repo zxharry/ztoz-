@@ -16,7 +16,39 @@ export type ProductCategoryGroup =
  * Classifies product and store category into a primary category archetype
  */
 export function detectProductCategory(category?: string, subCategory?: string, name?: string): ProductCategoryGroup {
-  const combined = `${category || ''} ${subCategory || ''} ${name || ''}`.toLowerCase();
+  const cat = (category || '').trim().toLowerCase();
+  const sub = (subCategory || '').trim().toLowerCase();
+  const n = (name || '').trim().toLowerCase();
+  const combined = `${cat} ${sub} ${n}`;
+
+  // 0. Explicit Department Direct Matching
+  if (cat.includes('fashion') || cat.includes('cloth') || cat.includes('shoe') || cat.includes('bag') || sub.includes('cloth') || sub.includes('apparel') || sub.includes('footwear')) {
+    return 'fashion';
+  }
+  if (cat.includes('beauty') || cat.includes('personal care') || cat.includes('cosmetic') || cat.includes('perfume') || sub.includes('skincare') || sub.includes('fragrance')) {
+    return 'beauty';
+  }
+  if (cat.includes('grocery') || cat.includes('food') || cat.includes('beverage') || sub.includes('snack') || sub.includes('pantry') || sub.includes('edible')) {
+    return 'grocery';
+  }
+  if (cat.includes('furniture') || cat.includes('home') || cat.includes('living') || cat.includes('kitchen') || cat.includes('dining') || sub.includes('decor')) {
+    return 'home';
+  }
+  if (cat.includes('mobile') || cat.includes('phone') || sub.includes('smartphone') || sub.includes('tablet')) {
+    return 'mobile';
+  }
+  if (cat.includes('laptop') || cat.includes('computer') || sub.includes('laptop') || sub.includes('notebook') || sub.includes('workstation')) {
+    return 'laptop';
+  }
+  if (cat.includes('health') || cat.includes('wellness') || cat.includes('supplement')) {
+    return 'health';
+  }
+  if (cat.includes('sport') || cat.includes('outdoor') || cat.includes('fitness')) {
+    return 'sports';
+  }
+  if (cat.includes('book') || cat.includes('stationery') || cat.includes('toy') || cat.includes('pet') || cat.includes('jewelry') || cat.includes('tool') || cat.includes('auto') || cat.includes('deal') || cat.includes('other')) {
+    return 'general';
+  }
 
   // 1. Mobile & Smartphones & Tablets
   if (
@@ -363,18 +395,25 @@ export function getProductConfiguratorOptions(product: Product, group: ProductCa
     }
 
     case 'laptop': {
-      // Tech Laptop Hardware Upgrades
-      const ramUpgrades: OptionConfigItem[] = [
-        { id: 'base', label: `Standard (${product.ram || '8GB'})`, additionalPrice: 0 },
-        { id: '16gb', label: '16GB High-Speed (+6.5k)', additionalPrice: 6500 },
-        { id: '32gb', label: '32GB Pro Multitask (+14k)', additionalPrice: 14000 }
-      ];
+      // Tech Laptop Hardware Upgrades - ONLY generated if the product actually has RAM/Storage specs
+      const hasRam = Boolean(product.ram && product.ram.trim());
+      const hasStorage = Boolean(product.storage && product.storage.trim());
 
-      const storageUpgrades: OptionConfigItem[] = [
-        { id: 'base', label: `Standard (${product.storage || '256GB SSD'})`, additionalPrice: 0 },
-        { id: '512gb', label: '512GB NVMe SSD (+7.5k)', additionalPrice: 7500 },
-        { id: '1tb', label: '1TB Pro NVMe (+15k)', additionalPrice: 15000 }
-      ];
+      const ramUpgrades: OptionConfigItem[] = hasRam
+        ? [
+            { id: 'base', label: `Standard (${product.ram})`, additionalPrice: 0 },
+            { id: '16gb', label: '16GB High-Speed (+6.5k)', additionalPrice: 6500 },
+            { id: '32gb', label: '32GB Pro Multitask (+14k)', additionalPrice: 14000 }
+          ]
+        : [];
+
+      const storageUpgrades: OptionConfigItem[] = hasStorage
+        ? [
+            { id: 'base', label: `Standard (${product.storage})`, additionalPrice: 0 },
+            { id: '512gb', label: '512GB NVMe SSD (+7.5k)', additionalPrice: 7500 },
+            { id: '1tb', label: '1TB Pro NVMe (+15k)', additionalPrice: 15000 }
+          ]
+        : [];
 
       const warrantyOptions: OptionConfigItem[] = [
         { id: 'base', label: `Standard (${product.warranty || '1 Month Checking'})`, additionalPrice: 0 },

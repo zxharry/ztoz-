@@ -13,7 +13,9 @@ import {
   Store,
   Flame,
   Award,
-  Star
+  Star,
+  Layers,
+  Tag
 } from 'lucide-react';
 import { Product, StoreSettings, CategoryItem } from '../types';
 import { ProductCard } from '../components/ProductCard';
@@ -101,18 +103,56 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     return categories.find(c => c.name.toLowerCase() === selectedCategory.toLowerCase());
   }, [categories, selectedCategory]);
 
-  const activeSubcategories = useMemo(() => {
-    if (activeCategoryObj && activeCategoryObj.subcategories) {
-      return activeCategoryObj.subcategories;
+  // Subcategories with real-time product counts for active category or across all products
+  const availableSubcategoriesWithCounts = useMemo(() => {
+    const countsMap = new Map<string, number>();
+
+    laptops.forEach(p => {
+      if (selectedCategory !== 'all' && p.category?.toLowerCase() !== selectedCategory.toLowerCase()) {
+        return;
+      }
+      if (p.subCategory && p.subCategory.trim()) {
+        const subTrimmed = p.subCategory.trim();
+        countsMap.set(subTrimmed, (countsMap.get(subTrimmed) || 0) + 1);
+      }
+    });
+
+    let subList: string[] = [];
+
+    if (activeCategoryObj && activeCategoryObj.subcategories && activeCategoryObj.subcategories.length > 0) {
+      const set = new Set<string>([...activeCategoryObj.subcategories, ...Array.from(countsMap.keys())]);
+      subList = Array.from(set);
+    } else if (selectedCategory !== 'all') {
+      subList = Array.from(countsMap.keys());
+    } else {
+      const fromProducts = Array.from(countsMap.keys());
+      const fallbackPopular = [
+        'Laptops & Notebooks',
+        'Smartphones',
+        'Men\'s Fashion',
+        'Women\'s Fashion',
+        'Skincare',
+        'Audio & Headphones',
+        'Living Room Furniture',
+        'Pantry & Staples',
+        'Gaming Consoles & Gear',
+        'Tablets & iPads',
+        'Watches & Wearables',
+        'Fitness & Gym'
+      ];
+      const combinedSet = new Set<string>([...fromProducts, ...fallbackPopular]);
+      subList = Array.from(combinedSet);
     }
-    if (selectedCategory !== 'all') {
-      const subsFromProducts = laptops
-        .filter(p => p.category?.toLowerCase() === selectedCategory.toLowerCase() && p.subCategory)
-        .map(p => p.subCategory as string);
-      return Array.from(new Set(subsFromProducts));
-    }
-    return [];
+
+    return subList.map(name => ({
+      name,
+      count: countsMap.get(name) || 0
+    }));
   }, [activeCategoryObj, selectedCategory, laptops]);
+
+  const activeSubcategories = useMemo(() => {
+    return availableSubcategoriesWithCounts.map(s => s.name);
+  }, [availableSubcategoriesWithCounts]);
 
   const resetFilters = () => {
     setSelectedCategory('all');
@@ -426,14 +466,89 @@ export const ShopPage: React.FC<ShopPageProps> = ({
         </aside>
 
         {/* PRODUCTS GRID */}
-        <main className="md:col-span-3 space-y-6">
+        <main className="md:col-span-3 space-y-5">
+
+          {/* INTERACTIVE SUBCATEGORY SELECTION BAR FOR ALL PRODUCTS & DEPARTMENTS */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-3 sm:p-4 border border-slate-200 dark:border-slate-800 shadow-xs space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center">
+                  <Layers className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                    Subcategories & Product Types
+                  </h3>
+                  <p className="text-[10px] text-slate-500">
+                    {selectedCategory === 'all' 
+                      ? 'Explore subcategories across all marketplace departments' 
+                      : `Filter by subcategory in ${selectedCategory}`}
+                  </p>
+                </div>
+              </div>
+
+              {selectedSubCategory && selectedSubCategory !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedSubCategory && setSelectedSubCategory('all')}
+                  className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:text-amber-500 flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>View All Subcategories</span>
+                </button>
+              )}
+            </div>
+
+            {/* Scrollable Subcategories Pills */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-0.5 scrollbar-thin">
+              <button
+                type="button"
+                onClick={() => setSelectedSubCategory && setSelectedSubCategory('all')}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                  !selectedSubCategory || selectedSubCategory === 'all'
+                    ? 'bg-amber-500 text-slate-950 shadow-xs shadow-amber-500/20 font-black'
+                    : 'bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                All Products ({selectedCategory === 'all' ? laptops.length : laptops.filter(p => p.category?.toLowerCase() === selectedCategory.toLowerCase()).length})
+              </button>
+
+              {availableSubcategoriesWithCounts.map(sub => {
+                const isSelected = selectedSubCategory && selectedSubCategory.toLowerCase() === sub.name.toLowerCase();
+                return (
+                  <button
+                    key={sub.name}
+                    type="button"
+                    onClick={() => setSelectedSubCategory && setSelectedSubCategory(sub.name)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all cursor-pointer ${
+                      isSelected
+                        ? 'bg-amber-500 text-slate-950 shadow-xs shadow-amber-500/20 font-black ring-2 ring-amber-400/30'
+                        : 'bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <span>{sub.name}</span>
+                    {sub.count > 0 && (
+                      <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
+                        isSelected 
+                          ? 'bg-slate-950/20 text-slate-950 font-bold' 
+                          : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400'
+                      }`}>
+                        {sub.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Active Filter Chips */}
           <div className="flex flex-wrap items-center gap-2">
             {selectedStoreId !== 'all' && (
               <span className="inline-flex items-center gap-1.5 bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 text-xs font-bold px-3 py-1 rounded-full">
                 <Store className="w-3.5 h-3.5" />
                 Store: {stores.find(s => s.id === selectedStoreId)?.name || selectedStoreId}
-                <button onClick={() => setSelectedStoreId('all')} className="hover:text-red-500 ml-1">
+                <button onClick={() => setSelectedStoreId('all')} className="hover:text-red-500 ml-1 cursor-pointer">
                   <X className="w-3 h-3" />
                 </button>
               </span>
@@ -442,7 +557,17 @@ export const ShopPage: React.FC<ShopPageProps> = ({
             {selectedCategory !== 'all' && (
               <span className="inline-flex items-center gap-1.5 bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 text-xs font-bold px-3 py-1 rounded-full">
                 Category: {selectedCategory}
-                <button onClick={() => setSelectedCategory('all')} className="hover:text-red-500 ml-1">
+                <button onClick={() => setSelectedCategory('all')} className="hover:text-red-500 ml-1 cursor-pointer">
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {selectedSubCategory && selectedSubCategory !== 'all' && (
+              <span className="inline-flex items-center gap-1.5 bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 text-xs font-bold px-3 py-1 rounded-full">
+                <Layers className="w-3.5 h-3.5" />
+                Subcategory: {selectedSubCategory}
+                <button onClick={() => setSelectedSubCategory && setSelectedSubCategory('all')} className="hover:text-red-500 ml-1 cursor-pointer">
                   <X className="w-3 h-3" />
                 </button>
               </span>
@@ -451,7 +576,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({
             {selectedBrand !== 'all' && (
               <span className="inline-flex items-center gap-1.5 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold px-3 py-1 rounded-full">
                 Brand: {selectedBrand}
-                <button onClick={() => setSelectedBrand('all')} className="hover:text-red-500 ml-1">
+                <button onClick={() => setSelectedBrand('all')} className="hover:text-red-500 ml-1 cursor-pointer">
                   <X className="w-3 h-3" />
                 </button>
               </span>
@@ -460,7 +585,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({
             {searchQuery && (
               <span className="inline-flex items-center gap-1.5 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold px-3 py-1 rounded-full">
                 Search: "{searchQuery}"
-                <button onClick={() => setSearchQuery('')} className="hover:text-red-500 ml-1">
+                <button onClick={() => setSearchQuery('')} className="hover:text-red-500 ml-1 cursor-pointer">
                   <X className="w-3 h-3" />
                 </button>
               </span>

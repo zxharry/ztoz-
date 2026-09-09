@@ -12,6 +12,26 @@
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <script>
+      (function(l) {
+        if (l.search && l.search[1] === '/') {
+          var decoded = l.search.slice(1).split('&').map(function(s) { 
+            return s.replace(/~and~/g, '&') 
+          }).join('?');
+          window.history.replaceState(null, null,
+              l.pathname.slice(0, -1) + decoded + l.hash
+          );
+        } else if (l.search && l.search.indexOf('p=/') !== -1) {
+          try {
+            var params = new URLSearchParams(l.search);
+            var path = params.get('p');
+            if (path) {
+              var q = params.get('q');
+              var newUrl = l.pathname.replace(/\/$/, '') + path + (q ? '?' + q.replace(/~and~/g, '&') : '') + l.hash;
+              window.history.replaceState(null, null, newUrl);
+            }
+          } catch(e) {}
+        }
+      }(window.location));
       (function() {
         try {
           var saved = localStorage.getItem('zentor_theme') || localStorage.getItem('zentor_theme');

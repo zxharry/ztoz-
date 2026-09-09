@@ -120,23 +120,27 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const technicalHighlights = getCategoryTechnicalHighlights(laptop, categoryGroup);
   const packageIncludes = getCategoryPackageIncludes(laptop, categoryGroup);
 
+  // Dynamic Variations & Custom Attributes (from Universal Product Listing)
+  const hasCustomVariations = Boolean(laptop.variations && laptop.variations.length > 0);
+  const [selectedVariations, setSelectedVariations] = useState<Record<string, string>>({});
+
   // Category Configurator Options State
-  // 1. Tech Laptop Options
+  // 1. Tech Laptop Options (only populated if product explicitly provides RAM / Storage)
   const [selectedRam, setSelectedRam] = useState<{ id: string; label: string; price: number }>({
     id: 'base',
-    label: `Standard (${laptop.ram || '8GB'})`,
+    label: laptop.ram ? `Standard (${laptop.ram})` : '',
     price: 0
   });
 
   const [selectedStorage, setSelectedStorage] = useState<{ id: string; label: string; price: number }>({
     id: 'base',
-    label: `Standard (${laptop.storage || '256GB SSD'})`,
+    label: laptop.storage ? `Standard (${laptop.storage})` : '',
     price: 0
   });
 
   const [selectedWarranty, setSelectedWarranty] = useState<{ id: string; label: string; price: number }>({
     id: 'base',
-    label: `Standard (${laptop.warranty || 'Checking Warranty'})`,
+    label: laptop.warranty ? `Standard (${laptop.warranty})` : 'Standard Coverage',
     price: 0
   });
 
@@ -172,10 +176,24 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     setQuantity(1);
     setActiveInfoTab('description');
 
+    // Reset dynamic variations
+    if (laptop.variations && laptop.variations.length > 0) {
+      const initialVars: Record<string, string> = {};
+      laptop.variations.forEach(v => {
+        const opts = Array.isArray(v.options) ? v.options : Object.values(v.options || {});
+        if (opts.length > 0) {
+          initialVars[v.name] = opts[0];
+        }
+      });
+      setSelectedVariations(initialVars);
+    } else {
+      setSelectedVariations({});
+    }
+
     // Reset Laptop states
-    setSelectedRam({ id: 'base', label: `Standard (${laptop.ram || '8GB'})`, price: 0 });
-    setSelectedStorage({ id: 'base', label: `Standard (${laptop.storage || '256GB SSD'})`, price: 0 });
-    setSelectedWarranty({ id: 'base', label: `Standard (${laptop.warranty || 'Checking Warranty'})`, price: 0 });
+    setSelectedRam({ id: 'base', label: laptop.ram ? `Standard (${laptop.ram})` : '', price: 0 });
+    setSelectedStorage({ id: 'base', label: laptop.storage ? `Standard (${laptop.storage})` : '', price: 0 });
+    setSelectedWarranty({ id: 'base', label: laptop.warranty ? `Standard (${laptop.warranty})` : 'Standard Coverage', price: 0 });
 
     // Reset Fashion states
     if (configuratorOptions.type === 'fashion' && configuratorOptions.sizes.length > 0) {
@@ -228,7 +246,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
   // Compute category-specific upgrade and option adjustments
   let categoryUpgradesPrice = 0;
-  if (categoryGroup === 'laptop') {
+  if (hasCustomVariations) {
+    categoryUpgradesPrice = 0;
+  } else if (categoryGroup === 'laptop' && configuratorOptions.type === 'laptop' && (configuratorOptions.ramUpgrades.length > 0 || configuratorOptions.storageUpgrades.length > 0)) {
     categoryUpgradesPrice = (selectedRam?.price || 0) + (selectedStorage?.price || 0) + (selectedWarranty?.price || 0);
   } else if (categoryGroup === 'fashion') {
     categoryUpgradesPrice = selectedFashionSize?.additionalPrice || 0;
@@ -284,12 +304,18 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           <ArrowLeft className="w-4 h-4" /> Back to Catalog
         </button>
 
-        <div className="flex items-center gap-1">
-          <button onClick={() => setActiveTab('home')} className="hover:underline">Home</button>
+        <div className="flex items-center gap-1 flex-wrap text-xs">
+          <button onClick={() => setActiveTab('home')} className="hover:underline text-slate-500">Home</button>
           <span>/</span>
-          <span className="text-amber-600 font-bold">{laptop.category}</span>
+          <button onClick={() => setActiveTab('shop')} className="hover:underline text-slate-600 dark:text-slate-400">{laptop.department || laptop.category}</button>
+          {laptop.subCategory && (
+            <>
+              <span>/</span>
+              <span className="text-amber-600 dark:text-amber-400 font-bold">{laptop.subCategory}</span>
+            </>
+          )}
           <span>/</span>
-          <span className="truncate max-w-[180px] font-medium">{laptop.name}</span>
+          <span className="truncate max-w-[160px] sm:max-w-[220px] font-medium text-slate-800 dark:text-slate-200">{laptop.name}</span>
         </div>
       </div>
 
@@ -385,7 +411,17 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
         <div className="lg:col-span-6 space-y-3.5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-xs text-slate-500">
-              <span className="font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider text-[11px]">{laptop.brand} • {laptop.category}</span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider text-[11px]">{laptop.brand || 'Original Brand'}</span>
+                <span className="text-slate-300 dark:text-slate-700">•</span>
+                <span className="font-semibold text-slate-600 dark:text-slate-300 text-[11px]">{laptop.category}</span>
+                {laptop.subCategory && (
+                  <>
+                    <span className="text-slate-300 dark:text-slate-700">›</span>
+                    <span className="font-bold text-amber-600 dark:text-amber-500 text-[11px] bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 rounded-md border border-amber-200/50 dark:border-amber-800/50">{laptop.subCategory}</span>
+                  </>
+                )}
+              </div>
               <span className="font-mono text-[10px]">SKU: {laptop.sku || laptop.id}</span>
             </div>
 
@@ -493,22 +529,66 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 <div className="flex items-center gap-1.5 text-[11px] font-black text-slate-900 dark:text-white uppercase tracking-wider">
                   <Sliders className="w-3.5 h-3.5 text-amber-500" />
                   <span>
-                    {configuratorOptions.type === 'fashion' && 'Size, Color & Fit Selection'}
-                    {configuratorOptions.type === 'beauty' && 'Volume & Formulation Selection'}
-                    {configuratorOptions.type === 'grocery' && 'Packaging & Quantity Options'}
-                    {configuratorOptions.type === 'home' && 'Dimensions & Finish Configurator'}
-                    {configuratorOptions.type === 'mobile' && 'Storage & PTA Status Configurator'}
-                    {configuratorOptions.type === 'laptop' && 'Hardware Upgrade Configurator'}
-                    {configuratorOptions.type === 'general' && 'Product Options & Bundle Selection'}
+                    {hasCustomVariations && 'Product Options & Variations'}
+                    {!hasCustomVariations && configuratorOptions.type === 'fashion' && 'Size, Color & Fit Selection'}
+                    {!hasCustomVariations && configuratorOptions.type === 'beauty' && 'Volume & Formulation Selection'}
+                    {!hasCustomVariations && configuratorOptions.type === 'grocery' && 'Packaging & Quantity Options'}
+                    {!hasCustomVariations && configuratorOptions.type === 'home' && 'Dimensions & Finish Configurator'}
+                    {!hasCustomVariations && configuratorOptions.type === 'mobile' && 'Storage & PTA Status Configurator'}
+                    {!hasCustomVariations && configuratorOptions.type === 'laptop' && (configuratorOptions.ramUpgrades.length > 0 || configuratorOptions.storageUpgrades.length > 0) && 'Hardware Upgrade Configurator'}
+                    {!hasCustomVariations && (configuratorOptions.type === 'general' || (configuratorOptions.type === 'laptop' && configuratorOptions.ramUpgrades.length === 0 && configuratorOptions.storageUpgrades.length === 0)) && 'Product Options & Bundle Selection'}
                   </span>
                 </div>
                 <span className="text-[9px] font-bold text-slate-400">
-                  {configuratorOptions.type === 'laptop' ? 'Tested by Zentor Lab' : 'Store Verified'}
+                  {configuratorOptions.type === 'laptop' && (configuratorOptions.ramUpgrades.length > 0 || configuratorOptions.storageUpgrades.length > 0) ? 'Tested by Zentor Lab' : 'Store Verified'}
                 </span>
               </div>
 
+              {/* 0. DYNAMIC CUSTOM PRODUCT VARIATIONS (FOR ALL PRODUCTS) */}
+              {hasCustomVariations && laptop.variations && (
+                <div className="space-y-3">
+                  {laptop.variations.map(variation => {
+                    const rawOpts: string[] = Array.isArray(variation.options) 
+                      ? variation.options 
+                      : Object.values(variation.options || {});
+                    const activeOpt = selectedVariations[variation.name] || rawOpts[0];
+                    return (
+                      <div key={variation.id || variation.name}>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                            {variation.name}:
+                          </span>
+                          <span className="text-[9px] text-amber-600 dark:text-amber-400 font-bold">
+                            {activeOpt}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {rawOpts.map(optVal => {
+                            const isSelected = activeOpt === optVal;
+                            return (
+                              <button
+                                key={optVal}
+                                type="button"
+                                onClick={() => setSelectedVariations(prev => ({ ...prev, [variation.name]: optVal }))}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                                  isSelected
+                                    ? 'border-amber-500 bg-amber-500 text-slate-950 shadow-xs font-black'
+                                    : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 hover:border-slate-300'
+                                }`}
+                              >
+                                {optVal}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
               {/* 1. FASHION CATEGORY CONFIGURATOR */}
-              {configuratorOptions.type === 'fashion' && (
+              {!hasCustomVariations && configuratorOptions.type === 'fashion' && (
                 <div className="space-y-3">
                   {/* Size options */}
                   {configuratorOptions.sizes.length > 0 && (
@@ -604,7 +684,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               )}
 
               {/* 2. BEAUTY & PERFUME CATEGORY CONFIGURATOR */}
-              {configuratorOptions.type === 'beauty' && (
+              {!hasCustomVariations && configuratorOptions.type === 'beauty' && (
                 <div className="space-y-3">
                   <div>
                     <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1 mb-1.5">
@@ -642,10 +722,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                       <div className="flex flex-wrap gap-1.5">
                         {configuratorOptions.shades.map(shade => (
                           <span
-                            key={shade}
-                            className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-300"
+                            key={shade.name}
+                            className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
                           >
-                            {shade}
+                            <span className="w-2.5 h-2.5 rounded-full border border-slate-300 shrink-0" style={{ backgroundColor: shade.hex }} />
+                            {shade.name}
                           </span>
                         ))}
                       </div>
@@ -655,7 +736,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               )}
 
               {/* 3. GROCERY & PANTRY CATEGORY CONFIGURATOR */}
-              {configuratorOptions.type === 'grocery' && (
+              {!hasCustomVariations && configuratorOptions.type === 'grocery' && (
                 <div className="space-y-3">
                   <div>
                     <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1 mb-1.5">
@@ -692,16 +773,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     <div className="grid grid-cols-2 gap-1.5 text-xs">
                       {configuratorOptions.packagingTypes.map(pkg => (
                         <button
-                          key={pkg}
+                          key={pkg.id}
                           type="button"
-                          onClick={() => setSelectedGroceryPackaging(pkg)}
+                          onClick={() => setSelectedGroceryPackaging(pkg.label)}
                           className={`p-1.5 rounded-lg text-center font-bold text-[10px] transition-all border cursor-pointer ${
-                            selectedGroceryPackaging === pkg
+                            selectedGroceryPackaging === pkg.label
                               ? 'border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400 font-black'
                               : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 bg-white dark:bg-slate-800'
                           }`}
                         >
-                          {pkg}
+                          {pkg.label}
                         </button>
                       ))}
                     </div>
@@ -710,7 +791,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               )}
 
               {/* 4. HOME & LIVING CATEGORY CONFIGURATOR */}
-              {configuratorOptions.type === 'home' && (
+              {!hasCustomVariations && configuratorOptions.type === 'home' && (
                 <div className="space-y-3">
                   <div>
                     <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1 mb-1.5">
@@ -804,7 +885,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               )}
 
               {/* 5. MOBILE & SMARTPHONES CATEGORY CONFIGURATOR */}
-              {configuratorOptions.type === 'mobile' && (
+              {!hasCustomVariations && configuratorOptions.type === 'mobile' && (
                 <div className="space-y-3">
                   <div>
                     <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
@@ -890,92 +971,96 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               )}
 
               {/* 6. LAPTOP & TECH WORKSTATION CONFIGURATOR */}
-              {configuratorOptions.type === 'laptop' && (
+              {!hasCustomVariations && configuratorOptions.type === 'laptop' && (configuratorOptions.ramUpgrades.length > 0 || configuratorOptions.storageUpgrades.length > 0) && (
                 <div className="space-y-2.5">
-                  {/* RAM Upgrade options */}
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
-                      RAM Memory:
-                    </span>
-                    <div className="grid grid-cols-3 gap-1.5 text-xs">
-                      {[
-                        { id: 'base', label: `Standard (${laptop.ram || '8GB'})`, price: 0 },
-                        { id: '16gb', label: '16GB (+6.5k)', price: 6500 },
-                        { id: '32gb', label: '32GB (+14k)', price: 14000 }
-                      ].map(ramOpt => (
-                        <button
-                          key={ramOpt.id}
-                          type="button"
-                          onClick={() => setSelectedRam(ramOpt)}
-                          className={`p-1.5 rounded-lg text-left font-bold transition-all border cursor-pointer ${
-                            selectedRam.id === ramOpt.id
-                              ? 'border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                              : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 bg-white dark:bg-slate-800'
-                          }`}
-                        >
-                          <div className="text-[10px] truncate">{ramOpt.label}</div>
-                        </button>
-                      ))}
+                  {/* RAM Upgrade options - ONLY rendered if RAM is configured on product */}
+                  {configuratorOptions.ramUpgrades.length > 0 && (
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                        RAM Memory:
+                      </span>
+                      <div className="grid grid-cols-3 gap-1.5 text-xs">
+                        {configuratorOptions.ramUpgrades.map(ramOpt => (
+                          <button
+                            key={ramOpt.id}
+                            type="button"
+                            onClick={() => setSelectedRam({ id: ramOpt.id, label: ramOpt.label, price: ramOpt.additionalPrice })}
+                            className={`p-1.5 rounded-lg text-left font-bold transition-all border cursor-pointer ${
+                              selectedRam.id === ramOpt.id
+                                ? 'border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400 font-black'
+                                : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 bg-white dark:bg-slate-800'
+                            }`}
+                          >
+                            <div className="text-[10px] truncate">{ramOpt.label}</div>
+                            {ramOpt.additionalPrice > 0 && (
+                              <div className="text-[9px] text-amber-500 mt-0.5">+PKR {ramOpt.additionalPrice.toLocaleString()}</div>
+                            )}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
-                  {/* SSD Storage options */}
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
-                      NVMe SSD Storage:
-                    </span>
-                    <div className="grid grid-cols-3 gap-1.5 text-xs">
-                      {[
-                        { id: 'base', label: `Standard (${laptop.storage || '256GB'})`, price: 0 },
-                        { id: '512gb', label: '512GB (+7.5k)', price: 7500 },
-                        { id: '1tb', label: '1TB Pro (+15k)', price: 15000 }
-                      ].map(ssdOpt => (
-                        <button
-                          key={ssdOpt.id}
-                          type="button"
-                          onClick={() => setSelectedStorage(ssdOpt)}
-                          className={`p-1.5 rounded-lg text-left font-bold transition-all border cursor-pointer ${
-                            selectedStorage.id === ssdOpt.id
-                              ? 'border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                              : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 bg-white dark:bg-slate-800'
-                          }`}
-                        >
-                          <div className="text-[10px] truncate">{ssdOpt.label}</div>
-                        </button>
-                      ))}
+                  {/* SSD Storage options - ONLY rendered if Storage is configured on product */}
+                  {configuratorOptions.storageUpgrades.length > 0 && (
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                        Internal Storage:
+                      </span>
+                      <div className="grid grid-cols-3 gap-1.5 text-xs">
+                        {configuratorOptions.storageUpgrades.map(ssdOpt => (
+                          <button
+                            key={ssdOpt.id}
+                            type="button"
+                            onClick={() => setSelectedStorage({ id: ssdOpt.id, label: ssdOpt.label, price: ssdOpt.additionalPrice })}
+                            className={`p-1.5 rounded-lg text-left font-bold transition-all border cursor-pointer ${
+                              selectedStorage.id === ssdOpt.id
+                                ? 'border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400 font-black'
+                                : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 bg-white dark:bg-slate-800'
+                            }`}
+                          >
+                            <div className="text-[10px] truncate">{ssdOpt.label}</div>
+                            {ssdOpt.additionalPrice > 0 && (
+                              <div className="text-[9px] text-amber-500 mt-0.5">+PKR {ssdOpt.additionalPrice.toLocaleString()}</div>
+                            )}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Warranty Care option */}
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
-                      Warranty & Protection:
-                    </span>
-                    <div className="grid grid-cols-2 gap-1.5 text-xs">
-                      {[
-                        { id: 'base', label: `Standard (${laptop.warranty || 'Checking Warranty'})`, price: 0 },
-                        { id: 'vip', label: '1-Year Zentor Care (+12k)', price: 12000 }
-                      ].map(warOpt => (
-                        <button
-                          key={warOpt.id}
-                          type="button"
-                          onClick={() => setSelectedWarranty(warOpt)}
-                          className={`p-1.5 rounded-lg text-left font-bold transition-all border cursor-pointer ${
-                            selectedWarranty.id === warOpt.id
-                              ? 'border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                              : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 bg-white dark:bg-slate-800'
-                          }`}
-                        >
-                          <div className="text-[10px] truncate">{warOpt.label}</div>
-                        </button>
-                      ))}
+                  {configuratorOptions.warrantyOptions.length > 0 && (
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                        Warranty & Protection:
+                      </span>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-xs">
+                        {configuratorOptions.warrantyOptions.map(warOpt => (
+                          <button
+                            key={warOpt.id}
+                            type="button"
+                            onClick={() => setSelectedWarranty({ id: warOpt.id, label: warOpt.label, price: warOpt.additionalPrice })}
+                            className={`p-1.5 rounded-lg text-left font-bold transition-all border cursor-pointer ${
+                              selectedWarranty.id === warOpt.id
+                                ? 'border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400 font-black'
+                                : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 bg-white dark:bg-slate-800'
+                            }`}
+                          >
+                            <div className="text-[10px] truncate">{warOpt.label}</div>
+                            {warOpt.additionalPrice > 0 && (
+                              <div className="text-[9px] text-amber-500 mt-0.5">+PKR {warOpt.additionalPrice.toLocaleString()}</div>
+                            )}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               )}
 
-              {/* 7. GENERAL / MULTI-PURPOSE PRODUCT CONFIGURATOR */}
-              {configuratorOptions.type === 'general' && (
+              {/* 7. GENERAL / MULTI-PURPOSE PRODUCT CONFIGURATOR (FOR ANY PRODUCT CATEGORY WITHOUT LAPTOP HARDWARE) */}
+              {!hasCustomVariations && (configuratorOptions.type === 'general' || (configuratorOptions.type === 'laptop' && configuratorOptions.ramUpgrades.length === 0 && configuratorOptions.storageUpgrades.length === 0)) && (
                 <div className="space-y-2.5">
                   {configuratorOptions.variants.length > 0 && (
                     <div>
@@ -1186,21 +1271,26 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
               <button
                 onClick={() => {
+                  const selectedOptionsSummary = hasCustomVariations
+                    ? Object.entries(selectedVariations).map(([k, v]) => `${k}: ${v}`).join(', ')
+                    : undefined;
+
                   const customizedLaptop: Product = {
                     ...laptop,
                     price: effectiveUnitPrice,
-                    selectedColor: selectedColorName || undefined,
-                    selectedSize: selectedFashionSize?.label || undefined,
-                    selectedVariant: selectedBeautyVolume?.label || selectedGeneralVariant?.label || selectedGroceryWeight?.label || selectedHomeDim?.label || undefined,
+                    selectedColor: selectedColorName || selectedVariations['Color'] || selectedVariations['color'] || undefined,
+                    selectedSize: selectedFashionSize?.label || selectedVariations['Size'] || selectedVariations['size'] || undefined,
+                    selectedVariant: selectedOptionsSummary || selectedBeautyVolume?.label || selectedGeneralVariant?.label || selectedGroceryWeight?.label || selectedHomeDim?.label || undefined,
                     selectedUpgrades: {
-                      ram: selectedRam.price > 0 ? { id: 'ram', label: selectedRam.label, additionalPrice: selectedRam.price } : undefined,
-                      storage: selectedStorage.price > 0 ? { id: 'ssd', label: selectedStorage.label, additionalPrice: selectedStorage.price } : undefined,
-                      warranty: selectedWarranty.price > 0 ? { id: 'war', label: selectedWarranty.label, additionalPrice: selectedWarranty.price } : undefined,
-                      size: selectedFashionSize?.label,
-                      color: selectedColorName || undefined,
+                      ram: (configuratorOptions.type === 'laptop' && selectedRam.price > 0) ? { id: 'ram', label: selectedRam.label, additionalPrice: selectedRam.price } : undefined,
+                      storage: (configuratorOptions.type === 'laptop' && selectedStorage.price > 0) ? { id: 'ssd', label: selectedStorage.label, additionalPrice: selectedStorage.price } : undefined,
+                      warranty: (configuratorOptions.type === 'laptop' && selectedWarranty.price > 0) ? { id: 'war', label: selectedWarranty.label, additionalPrice: selectedWarranty.price } : undefined,
+                      size: selectedFashionSize?.label || selectedVariations['Size'] || selectedVariations['size'],
+                      color: selectedColorName || selectedVariations['Color'] || selectedVariations['color'] || undefined,
                       variant: selectedGeneralVariant ? { id: selectedGeneralVariant.id, label: selectedGeneralVariant.label, additionalPrice: selectedGeneralVariant.additionalPrice } : undefined,
                       pack: selectedGroceryWeight ? { id: selectedGroceryWeight.id, label: selectedGroceryWeight.label, additionalPrice: selectedGroceryWeight.additionalPrice } : undefined,
-                      pta: selectedMobilePta ? { id: selectedMobilePta.id, label: selectedMobilePta.label, additionalPrice: selectedMobilePta.additionalPrice } : undefined
+                      pta: selectedMobilePta ? { id: selectedMobilePta.id, label: selectedMobilePta.label, additionalPrice: selectedMobilePta.additionalPrice } : undefined,
+                      customVariations: hasCustomVariations ? selectedVariations : undefined
                     }
                   } as any;
                   onAddToCart(customizedLaptop, quantity);
@@ -1216,21 +1306,26 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() => {
+                  const selectedOptionsSummary = hasCustomVariations
+                    ? Object.entries(selectedVariations).map(([k, v]) => `${k}: ${v}`).join(', ')
+                    : undefined;
+
                   const customizedLaptop: Product = {
                     ...laptop,
                     price: effectiveUnitPrice,
-                    selectedColor: selectedColorName || undefined,
-                    selectedSize: selectedFashionSize?.label || undefined,
-                    selectedVariant: selectedBeautyVolume?.label || selectedGeneralVariant?.label || selectedGroceryWeight?.label || selectedHomeDim?.label || undefined,
+                    selectedColor: selectedColorName || selectedVariations['Color'] || selectedVariations['color'] || undefined,
+                    selectedSize: selectedFashionSize?.label || selectedVariations['Size'] || selectedVariations['size'] || undefined,
+                    selectedVariant: selectedOptionsSummary || selectedBeautyVolume?.label || selectedGeneralVariant?.label || selectedGroceryWeight?.label || selectedHomeDim?.label || undefined,
                     selectedUpgrades: {
-                      ram: selectedRam.price > 0 ? { id: 'ram', label: selectedRam.label, additionalPrice: selectedRam.price } : undefined,
-                      storage: selectedStorage.price > 0 ? { id: 'ssd', label: selectedStorage.label, additionalPrice: selectedStorage.price } : undefined,
-                      warranty: selectedWarranty.price > 0 ? { id: 'war', label: selectedWarranty.label, additionalPrice: selectedWarranty.price } : undefined,
-                      size: selectedFashionSize?.label,
-                      color: selectedColorName || undefined,
+                      ram: (configuratorOptions.type === 'laptop' && selectedRam.price > 0) ? { id: 'ram', label: selectedRam.label, additionalPrice: selectedRam.price } : undefined,
+                      storage: (configuratorOptions.type === 'laptop' && selectedStorage.price > 0) ? { id: 'ssd', label: selectedStorage.label, additionalPrice: selectedStorage.price } : undefined,
+                      warranty: (configuratorOptions.type === 'laptop' && selectedWarranty.price > 0) ? { id: 'war', label: selectedWarranty.label, additionalPrice: selectedWarranty.price } : undefined,
+                      size: selectedFashionSize?.label || selectedVariations['Size'] || selectedVariations['size'],
+                      color: selectedColorName || selectedVariations['Color'] || selectedVariations['color'] || undefined,
                       variant: selectedGeneralVariant ? { id: selectedGeneralVariant.id, label: selectedGeneralVariant.label, additionalPrice: selectedGeneralVariant.additionalPrice } : undefined,
                       pack: selectedGroceryWeight ? { id: selectedGroceryWeight.id, label: selectedGroceryWeight.label, additionalPrice: selectedGroceryWeight.additionalPrice } : undefined,
-                      pta: selectedMobilePta ? { id: selectedMobilePta.id, label: selectedMobilePta.label, additionalPrice: selectedMobilePta.additionalPrice } : undefined
+                      pta: selectedMobilePta ? { id: selectedMobilePta.id, label: selectedMobilePta.label, additionalPrice: selectedMobilePta.additionalPrice } : undefined,
+                      customVariations: hasCustomVariations ? selectedVariations : undefined
                     }
                   } as any;
                   onBuyNow(customizedLaptop);
@@ -1663,29 +1758,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
         isOpen={isRfqModalOpen}
         onClose={() => setIsRfqModalOpen(false)}
         product={laptop}
-        storeSettings={storeSettings}
       />
 
       <TradeInEstimatorModal
         isOpen={isTradeInModalOpen}
         onClose={() => setIsTradeInModalOpen(false)}
-        currentProduct={laptop}
-        onApplyTradeIn={(estimate) => {
-          setIsTradeInModalOpen(false);
-          // Auto add with note or discount
-          const customizedLaptop: Product = {
-            ...laptop,
-            price: Math.max(0, effectiveUnitPrice - estimate.estimatedValuePKR),
-            selectedUpgrades: {
-              tradeInDiscount: {
-                id: 'trade-in',
-                label: `Trade-In: ${estimate.brand} ${estimate.model} (-PKR ${estimate.estimatedValuePKR.toLocaleString()})`,
-                additionalPrice: -estimate.estimatedValuePKR
-              }
-            }
-          } as any;
-          onAddToCart(customizedLaptop, 1);
-        }}
+        targetProduct={laptop}
       />
 
       <ProformaInvoiceModal
@@ -1700,7 +1778,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
         isOpen={isVideoDemoModalOpen}
         onClose={() => setIsVideoDemoModalOpen(false)}
         product={laptop}
-        storeSettings={storeSettings}
       />
     </div>
   );

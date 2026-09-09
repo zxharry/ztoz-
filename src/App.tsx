@@ -109,60 +109,101 @@ function MainMarketplaceApp() {
       .catch(() => {});
   };
 
+  // Detect optional repository sub-path if running on GitHub Pages (e.g. /my-repo-name/)
+  const getBasePath = () => {
+    const segments = window.location.pathname.split('/').filter(Boolean);
+    const knownRoutes = ['shop', 'store', 'product', 'cart', 'checkout', 'confirm-order', 'track-order', 'categories', 'stores', 'all-stores', 'wholesale', 'account', 'become-seller', 'seller-dashboard', 'admin', 'contact', 'warranty', 'return', 'terms', 'privacy', 'category'];
+    if (segments.length > 0 && !knownRoutes.includes(segments[0])) {
+      return '/' + segments[0];
+    }
+    return '';
+  };
+
   // Helper: map current view state to clean canonical URL path
   const getPathForState = (tab: string, storeSlug: string, laptop: Product | null) => {
+    const basePath = getBasePath();
+    let subPath = '/';
     switch (tab) {
       case 'store':
-        return storeSlug ? `/store/${encodeURIComponent(storeSlug)}` : '/stores';
+        subPath = storeSlug ? `/store/${encodeURIComponent(storeSlug)}` : '/stores';
+        break;
       case 'product-detail':
-        return laptop ? `/product/${encodeURIComponent(laptop.id)}` : '/shop';
+        subPath = laptop ? `/product/${encodeURIComponent(laptop.id)}` : '/shop';
+        break;
       case 'shop':
-        return '/shop';
+        subPath = '/shop';
+        break;
       case 'categories':
-        return '/categories';
+        subPath = '/categories';
+        break;
       case 'stores':
       case 'all-stores':
-        return '/stores';
+        subPath = '/stores';
+        break;
       case 'wholesale':
-        return '/wholesale';
+        subPath = '/wholesale';
+        break;
       case 'cart':
-        return '/cart';
+        subPath = '/cart';
+        break;
       case 'checkout':
-        return '/checkout';
+        subPath = '/checkout';
+        break;
       case 'confirm-order':
       case 'confirmation':
-        return '/confirm-order';
+        subPath = '/confirm-order';
+        break;
       case 'tracking':
-        return '/track-order';
+        subPath = '/track-order';
+        break;
       case 'account':
-        return '/account';
+        subPath = '/account';
+        break;
       case 'become-seller':
       case 'seller-registration':
-        return '/become-seller';
+        subPath = '/become-seller';
+        break;
       case 'seller-dashboard':
-        return '/seller-dashboard';
+        subPath = '/seller-dashboard';
+        break;
       case 'admin':
-        return '/admin';
+        subPath = '/admin';
+        break;
       case 'contact':
-        return '/contact';
+        subPath = '/contact';
+        break;
       case 'warranty':
-        return '/warranty';
+        subPath = '/warranty';
+        break;
       case 'return':
-        return '/return';
+        subPath = '/return';
+        break;
       case 'terms':
-        return '/terms';
+        subPath = '/terms';
+        break;
       case 'privacy':
-        return '/privacy';
+        subPath = '/privacy';
+        break;
       case 'home':
       default:
-        return '/';
+        subPath = '/';
+        break;
     }
+    return basePath ? (subPath === '/' ? basePath : `${basePath}${subPath}`) : subPath;
   };
 
   // Helper: parse current URL path into route state
   const parseRouteFromUrl = (currentLaptops: Product[]) => {
-    const rawPath = window.location.pathname.replace(/\/+$/, '') || '/';
     const search = window.location.search;
+    const searchParams = new URLSearchParams(search);
+    const redirectedPath = searchParams.get('p');
+
+    const basePath = getBasePath();
+    let rawPath = redirectedPath || window.location.pathname;
+    if (basePath && rawPath.startsWith(basePath)) {
+      rawPath = rawPath.slice(basePath.length);
+    }
+    rawPath = rawPath.replace(/\/+$/, '') || '/';
 
     if (rawPath.startsWith('/store/')) {
       const slug = decodeURIComponent(rawPath.replace('/store/', ''));
